@@ -1,0 +1,24 @@
+# Data asli dan label tidak disertakan
+data/*
+!data/README.md
+!data/sample_feedback_anonymized.csv
+*.xlsx
+
+# Model hasil fine-tuning tidak disertakan
+models/*
+!models/README.md
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# Streamlit
+.streamlit/secrets.toml
+
+# Berkas sistem operasi
+.DS_Store
+Thumbs.db
+desktop.ini
