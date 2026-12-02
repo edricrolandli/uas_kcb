@@ -1,0 +1,79 @@
+"""Halaman Cek komentar. Komentar yang dicek hanya ada di sesi ini dan tidak disimpan."""
+
+import streamlit as st
+
+from src.classifier import classify_in_batches
+from src.feedback import LABELS, REVIEW_THRESHOLD
+from views.common import (LABEL_BAR_COLOR, LABEL_TEXT_COLOR, caption, esc, get_classifier,
+                          method_banner, quote, setup_page)
+
+
+def _probabilities(result: dict) -> None:
+    rows = []
+    for lab in LABELS:
+        pct = round(100 * result["probs"][lab])
+        rows.append(
+            f'<div class="prob-row"><span>{lab}</span>'
+            f'<div class="prob-track"><div class="prob-fill" '
+            f'style="width:{pct}%;background:{LABEL_BAR_COLOR[lab]}"></div></div>'
+            f'<span class="prob-pct">{pct}%</span></div>')
+    st.markdown("".join(rows), unsafe_allow_html=True)
+
+    if result["confidence"] < REVIEW_THRESHOLD:
+        first, second = sorted(LABELS, key=lambda lab: result["probs"][lab], reverse=True)[:2]
+        st.write(f"Model ragu antara {first} dan {second}. Sebaiknya komentar ini dibaca sendiri.")
+
+
+def _inset_detail(result: dict) -> None:
+    """InSet tidak punya probabilitas; yang bisa ditunjukkan adalah skor dan kata penyumbangnya."""
+    score = str(result["score"]).replace("-", "−")
+    st.write(f"Skor InSet {score}. Positif jika di atas 0, Negatif jika di bawah 0.")
+    words = [f"{esc(t)} ({'+' if w > 0 else '−'}{abs(w)})"
+             for t, w in result.get("terms") or [] if w]
+    if words:
+        caption("Kata yang dihitung: " + ", ".join(words))
+    else:
+        caption("Tidak ada kata bermuatan sentimen di kamus, jadi hasilnya Netral.")
+
+
+def _result(text: str, result: dict) -> None:
+    label = result["label"]
+    quote(text, label=label)
+    st.markdown(f'<div class="result-label" style="color:{LABEL_TEXT_COLOR[label]}">{label}</div>',
+                unsafe_allow_html=True)
+    if result["probs"] is None:
+        _inset_detail(result)
+    else:
+        _probabilities(result)
+    if len(text.split()) <= 2:
+        caption("Komentar sangat pendek, hasilnya bisa kurang tepat.")
+
+
+def page() -> None:
+    setup_page()
+    st.title("Cek satu komentar", anchor=False)
+    st.markdown('<p class="lead">Tempel atau ketik satu masukan praktikan.</p>',
+                unsafe_allow_html=True)
+
+    clf = get_classifier()
+    if clf is None:
+        return
+    method_banner(clf.method)
+
+    # Form, bukan tombol yang nonaktif saat kosong: Streamlit baru mengirim isi kotak teks
+    # ketika fokus pindah, sehingga klik pertama pada tombol nonaktif akan hilang.
+    with st.form("check_form", border=False):
+        text = st.text_area("Komentar", key="check_text", height=140)
+        clicked = st.form_submit_button("Cek sentimen", type="primary")
+
+    area = st.empty()
+    if clicked and not text.strip():
+        st.session_state.pop("check_result", None)
+        caption("Komentar masih kosong.")
+    elif clicked:
+        area.write("Memeriksa komentar...")
+        _, out = next(classify_in_batches(clf, [text.strip()], aslab_names=[]))
+        st.session_state.check_result = (text.strip(), out[0])
+    if "check_result" in st.session_state:
+        with area.container():
+            _result(*st.session_state.check_result)
