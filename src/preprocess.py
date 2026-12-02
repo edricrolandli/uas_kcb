@@ -10,6 +10,7 @@ diikuti dengan training ulang.
 """
 
 import re
+from difflib import SequenceMatcher
 from functools import lru_cache
 
 import emoji
@@ -53,8 +54,11 @@ class NameMasker:
         w = re.sub(r"(\w)\1+$", r"\1", word.lower())  # huruf akhir berulang: "edd" -> "ed"
         if len(w) < 2:
             return False
+        # Rasio 0,8 menangkap salah ketik satu huruf pada nama panjang ("endric" -> "edric").
         return any(p.startswith(w) or (len(w) >= 3 and w in p)
                    or (len(w) >= 4 and p[:3] == w[:3] and abs(len(w) - len(p)) <= 1)
+                   or (len(w) >= 5 and len(p) >= 5
+                       and SequenceMatcher(None, w, p).ratio() >= 0.8)
                    for p in self.parts)
 
     def __call__(self, text: str) -> str:
