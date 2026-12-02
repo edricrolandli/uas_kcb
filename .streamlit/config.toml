@@ -1,6 +1,16 @@
+[client]
+toolbarMode = "minimal"
+
 [theme]
 base = "dark"
 primaryColor = "#7DB3E8"
 backgroundColor = "#14161A"
 secondaryBackgroundColor = "#1C1F24"
 textColor = "#ECEAE4"
+borderColor = "#6B7280"
+showWidgetBorder = true
+font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap, sans-serif"
+baseFontSize = 16
+baseRadius = "6px"
+headingFontWeights = 700
+headingFontSizes = ["28px", "20px", "18px"]
