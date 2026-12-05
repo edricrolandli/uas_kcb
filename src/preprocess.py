@@ -24,17 +24,59 @@ _WORD = re.compile(r"(?<![\w\[])([^\W\d_]+)(?![\w\]])")
 _EMOJI_NAME = re.compile(r"<emoji:([^>]+)>")
 _SPACES = re.compile(r"\s+")
 
-HONORIFICS = (r"(?:bang|bg|bng|abang|kak|ka|kk|kaka|kakak|mas|mba|mbak|bro|ko|koh|ci|cik)")
+def _stretchy(word: str) -> str:
+    """Pola yang menerima huruf diulang: "bang" juga cocok dengan "bangg", "umri" dengan "umrii"."""
+    return "".join(r"\s+" if c.isspace() else re.escape(c) + "+" for c in word)
+
+
+_HONORIFIC_WORDS = ("bang", "bg", "bng", "abang", "abg", "kak", "ka", "kk", "kaka", "kakak",
+                    "mas", "mba", "mbak", "bro", "ko", "koh", "ci", "cik")
+HONORIFICS = "(?:" + "|".join(_stretchy(h) for h in _HONORIFIC_WORDS) + ")"
 _AFTER_HONORIFIC = re.compile(rf"(?<!\w)({HONORIFICS})(\s+)([A-Za-z]+)(?!\w)", flags=re.I)
+
+# Ejaan yang bunyinya sama ditulis satu bentuk, supaya "ripki", "jakwan", dan "pawul" dikenali
+# sebagai nama yang ditulis dengan f, dz/z, atau tanpa w.
+_SOUND = (("wu", "u"), ("uw", "u"), ("dz", "j"), ("ph", "p"), ("sy", "s"), ("kh", "k"), ("z", "j"), ("f", "p"), ("v", "p"),
+          ("q", "k"), ("x", "ks"), ("c", "k"), ("y", "i"))
+
+# Kata umum yang sering muncul setelah sapaan. Kata ini tidak disamarkan walaupun kebetulan
+# mirip awal nama, kecuali sama persis dengan bagian nama.
+_COMMON_AFTER_HONORIFIC = frozenset(
+    "di ke dr pas harus karena krn yang yg dan dah udah uda sudah juga jg sama sm cara aja saja "
+    "ini itu tu ni nih kalo kalau klo mau bisa bs jadi jd terus trs tetap tetep selalu semoga "
+    "makasih terima thank thanks the you pls plis mantap keren best terbaik semangat sabar "
+    "berikan".split())
+
+
+def _sound(word: str) -> str:
+    word = re.sub(r"(\w)\1+", r"\1", word.lower())
+    for old, new in _SOUND:
+        word = word.replace(old, new)
+    return word
+
+
+def _skeleton(word: str) -> str:
+    """Huruf pertama ditambah konsonan sesudahnya: "ptri" dan "putri" sama-sama "ptr"."""
+    return word[0] + re.sub(r"[aiueo]", "", word[1:])
+
+
+def _similar(w: str, p: str) -> bool:
+    return (p.startswith(w) or (len(w) >= 3 and w in p)
+            or (len(w) >= 4 and p[:3] == w[:3] and abs(len(w) - len(p)) <= 1)
+            # Rasio 0,8 menangkap salah ketik satu huruf pada nama panjang ("endric" -> "edric").
+            or (len(w) >= 5 and len(p) >= 5 and SequenceMatcher(None, w, p).ratio() >= 0.8)
+            # Panggilan dari awal nama dengan satu huruf berbeda ("pawul" dari nama berawalan "parul").
+            or (len(w) >= 5 and len(p) > len(w)
+                and SequenceMatcher(None, w, p[:len(w)]).ratio() >= 0.8))
 
 
 class NameMasker:
     """Menyamarkan nama aslab yang ditulis praktikan di dalam komentar.
 
     Dua lapis: (1) nama lengkap dan setiap bagian nama (minimal 3 huruf) di kolom Aslab;
-    (2) kata setelah sapaan (bang, kak, dan sejenisnya) yang mirip bagian nama, untuk
-    menangkap panggilan seperti singkatan nama. Panggilan yang tidak mirip nama sama
-    sekali masih bisa lolos.
+    (2) kata setelah sapaan (bang, kak, dan sejenisnya) yang mirip bagian nama, baik
+    tulisannya, bunyinya ("ripki"), maupun kerangka konsonannya ("ptri"). Panggilan yang
+    tidak mirip nama sama sekali masih bisa lolos.
     """
 
     def __init__(self, names: list[str]):
@@ -46,7 +88,8 @@ class NameMasker:
             parts.add(name)
             parts.update(p for p in re.split(r"\s+", name) if len(p) >= 3 and p.isalpha())
         self.parts = {p.lower() for p in parts if " " not in p}
-        alternation = "|".join(re.escape(p) for p in sorted(parts, key=len, reverse=True))
+        self._sound_parts = {_sound(p) for p in self.parts}
+        alternation = "|".join(_stretchy(p) for p in sorted(parts, key=len, reverse=True))
         self.pattern = (re.compile(rf"(?<!\w)(?:{alternation})(?!\w)", flags=re.I)
                         if parts else None)
 
@@ -54,12 +97,21 @@ class NameMasker:
         w = re.sub(r"(\w)\1+$", r"\1", word.lower())  # huruf akhir berulang: "edd" -> "ed"
         if len(w) < 2:
             return False
-        # Rasio 0,8 menangkap salah ketik satu huruf pada nama panjang ("endric" -> "edric").
-        return any(p.startswith(w) or (len(w) >= 3 and w in p)
-                   or (len(w) >= 4 and p[:3] == w[:3] and abs(len(w) - len(p)) <= 1)
-                   or (len(w) >= 5 and len(p) >= 5
-                       and SequenceMatcher(None, w, p).ratio() >= 0.8)
-                   for p in self.parts)
+        if w in self.parts:
+            return True
+        if w in _COMMON_AFTER_HONORIFIC:
+            return False
+        if any(_similar(w, p) for p in self.parts):
+            return True
+        s = _sound(w)
+        if len(s) < 3:
+            return False
+        # Kerangka konsonan hanya dipakai jika kata itu punya vokal; singkatan seperti "krn"
+        # tidak punya vokal dan sering kebetulan cocok dengan kerangka nama.
+        has_vowel = bool(re.search(r"[aiueo]", s[1:]))
+        return any(_similar(s, p) or (has_vowel and len(_skeleton(s)) >= 3
+                                      and _skeleton(p).startswith(_skeleton(s)))
+                   for p in self._sound_parts)
 
     def __call__(self, text: str) -> str:
         if self.pattern is None:
