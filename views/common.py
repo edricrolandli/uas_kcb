@@ -17,7 +17,11 @@ NEG = "#E8735C"
 POS_TEXT = "#86A898"
 POS_BAR = "#5E7A6E"
 NEU_BAR = "#6B7280"
-ACCENT = "#7DB3E8"
+# Warna resmi IKLC. Kontrasnya 3,33:1 di latar, cukup untuk cincin fokus dan isi tombol
+# bertulisan putih (5,44:1), tetapi tidak untuk teks biasa. Tautan memakai warna yang lebih
+# terang, #5C9EEB (5,94:1 di permukaan), lewat linkColor di .streamlit/config.toml.
+ACCENT = "#0065D9"
+ON_ACCENT = "#FFFFFF"
 
 LABEL_TEXT_COLOR = {"Negatif": NEG, "Netral": MUTED, "Positif": POS_TEXT}
 LABEL_BAR_COLOR = {"Negatif": NEG, "Netral": NEU_BAR, "Positif": POS_BAR}
@@ -31,10 +35,12 @@ CSS = f"""
 <style>
 [data-testid="stMainBlockContainer"] {{ max-width: 1100px; padding-top: 88px; }}
 .stButton button, .stDownloadButton button, .stFormSubmitButton button {{ min-height: 44px; }}
-[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"] p {{ color: {BG}; }}
+[data-testid^="stBaseButton-primary"], [data-testid^="stBaseButton-primary"] p {{ color: {ON_ACCENT}; }}
 a:focus-visible, button:focus-visible, [role="switch"]:focus-visible {{
   outline: 2px solid {ACCENT} !important; outline-offset: 2px; }}
 [data-baseweb="select"] > div:focus-within {{ box-shadow: 0 0 0 1px {ACCENT}; }}
+[data-testid="stCheckbox"] label:has(input:focus-visible) {{
+  outline: 2px solid {ACCENT}; outline-offset: 2px; border-radius: 4px; }}
 .app-name {{ font-size: 14px; font-weight: 700; color: {MUTED}; margin: 0 0 8px 0; }}
 .lead {{ color: {MUTED}; margin: -8px 0 24px 0; }}
 .note {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px;
