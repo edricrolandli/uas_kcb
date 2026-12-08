@@ -69,9 +69,17 @@ def _choose_text_column(df: pd.DataFrame) -> str | None:
     if found:
         return found
     st.write("Kolom masukan tidak ditemukan. Pilih kolom yang berisi teks komentar:")
-    return st.selectbox("Kolom teks komentar", list(df.columns), index=None,
-                        placeholder="Pilih kolom", key="text_col_choice",
-                        label_visibility="collapsed")
+    chosen = st.selectbox("Kolom teks komentar", list(df.columns), index=None,
+                          placeholder="Pilih kolom", key="text_col_choice",
+                          label_visibility="collapsed")
+    # Enter atau Tab saat mengetik di kotak ini langsung memilih kolom teratas yang cocok,
+    # jadi contoh isinya ditampilkan supaya kolom yang salah pilih langsung kelihatan.
+    if chosen:
+        sample = next((v.strip() for v in df[chosen] if v.strip()), "")
+        caption(f"Kolom yang dibaca: <strong>{esc(chosen)}</strong>. Contoh isinya: "
+                f"&ldquo;{esc(sample[:120])}&rdquo;" if sample else
+                f"Kolom yang dibaca: <strong>{esc(chosen)}</strong>.")
+    return chosen
 
 
 def _classify(src: dict, df: pd.DataFrame, text_col: str, rows: pd.Index,
@@ -188,10 +196,16 @@ def _filters(view: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
             "Aslab", [ALL] + sorted(by_code), key="f_aslab",
             format_func=lambda v: "Semua" if v == ALL else (by_code[v] if show_names else v))
     left, right = st.columns(2)
-    chosen["review"] = (left.checkbox("Hanya yang perlu dibaca", key="f_review")
-                        if has_confidence else False)
+    # Centang tetap terlihat saat memakai InSet supaya pengguna tahu fiturnya ada, tetapi
+    # dinonaktifkan karena kamus tidak punya angka keyakinan.
+    review = left.checkbox(
+        "Hanya yang perlu dibaca", key="f_review", disabled=not has_confidence,
+        help=(f"Komentar dengan keyakinan model di bawah {REVIEW_THRESHOLD:.1f}".replace(".", ",")
+              if has_confidence else
+              "Butuh model IndoBERTweet. Kamus InSet tidak punya angka keyakinan."))
+    chosen["review"] = review and has_confidence
     if ctx["aslab"]:
-        (right if has_confidence else left).toggle("Tampilkan nama asli aslab", key="show_names")
+        right.toggle("Tampilkan nama asli aslab", key="show_names")
     return chosen
 
 
