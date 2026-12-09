@@ -41,6 +41,8 @@ a:focus-visible, button:focus-visible, [role="switch"]:focus-visible {{
 [data-baseweb="select"] > div:focus-within {{ box-shadow: 0 0 0 1px {ACCENT}; }}
 [data-testid="stCheckbox"] label:has(input:focus-visible) {{
   outline: 2px solid {ACCENT}; outline-offset: 2px; border-radius: 4px; }}
+/* Petunjuk bawaan "Press Ctrl+Enter to submit form" berbahasa Inggris. */
+[data-testid="InputInstructions"] {{ display: none; }}
 .app-name {{ font-size: 14px; font-weight: 700; color: {MUTED}; margin: 0 0 8px 0; }}
 .lead {{ color: {MUTED}; margin: -8px 0 24px 0; }}
 .note {{ background: {SURFACE}; border: 1px solid {LINE}; border-radius: 8px;

@@ -234,8 +234,11 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
         head.append("<th>Lab</th>")
     if ctx["aslab"]:
         head.append("<th>Aslab</th>")
-    head += (['<th class="num">Keyakinan</th>', "<th>Status</th>"] if has_confidence
-             else ['<th class="num">Skor InSet</th>'])
+    # Kolom Status hanya muncul jika ada baris yang perlu dibaca; kolom kosong terlihat rusak.
+    show_flag = has_confidence and bool(rows["perlu_dibaca"].any())
+    head += ['<th class="num">Keyakinan</th>'] if has_confidence else ['<th class="num">Skor InSet</th>']
+    if show_flag:
+        head.append("<th>Status</th>")
     body = []
     for _, r in rows.iterrows():
         cells = [f'<td class="text">{esc(r["teks_tampil"])}</td>']
@@ -247,8 +250,10 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
             cells.append(f'<td class="nowrap">{esc(r["aslab_tampil"])}</td>')
         if has_confidence:
             conf = f"{r['keyakinan']:.2f}".replace(".", ",")
-            flag = "perlu dibaca" if r["perlu_dibaca"] else ""
-            cells += [f'<td class="num">{conf}</td>', f'<td class="flag">{flag}</td>']
+            cells.append(f'<td class="num">{conf}</td>')
+            if show_flag:
+                flag = "perlu dibaca" if r["perlu_dibaca"] else ""
+                cells.append(f'<td class="flag">{flag}</td>')
         else:
             cells.append(f'<td class="num">{int(r["skor"])}</td>'.replace("-", "−"))
         body.append("<tr>" + "".join(cells) + "</tr>")
@@ -261,7 +266,11 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
 
 
 def _download(df: pd.DataFrame, results: pd.DataFrame, text_col: str, ctx: dict, codes: dict,
-              masker, show_names: bool, method: str, src_name: str) -> None:
+              masker, show_names: bool, method: str, src_name: str,
+              shown: pd.Index | None = None) -> None:
+    """Tanpa `shown`, semua baris diunduh. Dengan `shown`, hanya komentar di tabel yang tampil."""
+    if shown is not None:
+        df, results = df.loc[shown], results.loc[shown]
     out = df.copy()
     out["label"] = results["label"]
     if results["keyakinan"].isna().all():
@@ -276,8 +285,13 @@ def _download(df: pd.DataFrame, results: pd.DataFrame, text_col: str, ctx: dict,
         if ctx["aslab"]:
             out[ctx["aslab"]] = out[ctx["aslab"]].str.strip().map(codes).fillna("")
     out = out.fillna({c: "" for c in ("label", "perlu_dibaca") if c in out})
-    st.download_button("Unduh hasil (CSV)", out.to_csv(index=False).encode("utf-8-sig"),
-                       file_name=f"{Path(src_name).stem}_hasil_sentimen.csv", mime="text/csv")
+    if shown is None:
+        label, suffix = "Unduh semua hasil (CSV)", "hasil_sentimen"
+    else:
+        label, suffix = f"Unduh {len(out)} komentar ini (CSV)", "komentar_negatif"
+    st.download_button(label, out.to_csv(index=False).encode("utf-8-sig"),
+                       file_name=f"{Path(src_name).stem}_{suffix}.csv", mime="text/csv",
+                       disabled=out.empty)
 
 
 def page() -> None:
@@ -369,6 +383,9 @@ def page() -> None:
             st.write(_empty_filter_message(chosen, codes, show_names))
         else:
             _table(shown, ctx, has_confidence)
-
-    st.write("")
-    _download(df, results, text_col, ctx, codes, masker, show_names, clf.method, src["name"])
+        st.write("")
+        _download(df, results, text_col, ctx, codes, masker, show_names, clf.method,
+                  src["name"], shown=shown.index)
+    else:
+        st.write("")
+        _download(df, results, text_col, ctx, codes, masker, show_names, clf.method, src["name"])
