@@ -59,13 +59,14 @@ a:focus-visible, button:focus-visible, [role="switch"]:focus-visible {{
            margin: 0 0 40px 0; }}
 .legend span::before {{ content: ""; display: inline-block; width: 12px; height: 12px;
                         margin-right: 6px; vertical-align: -1px; background: var(--sw); }}
-.table-wrap {{ overflow-x: auto; }}
-.neg-table {{ width: 100%; min-width: 640px; border-collapse: collapse; }}
+/* Tanpa overflow pada pembungkus: overflow membuat header sticky menempel pada pembungkus,
+   bukan pada halaman. Di bawah 640 px tabel berubah menjadi blok (lihat @media di bawah). */
+.neg-table {{ width: 100%; border-collapse: collapse; }}
 .neg-table th, .neg-table td {{ border: none; }}
 .neg-table td.nowrap {{ white-space: nowrap; }}
 .neg-table th {{ text-align: left; font-size: 14px; font-weight: 700; color: {MUTED};
-                 padding: 8px; border-bottom: 1px solid {LINE}; position: sticky; top: 0;
-                 background: {BG}; }}
+                 padding: 8px; border-bottom: 1px solid {LINE}; position: sticky; top: 60px;
+                 background: {BG}; z-index: 1; }}
 .neg-table td {{ padding: 12px 8px; vertical-align: top; border-bottom: 1px solid #2E3238; }}
 .neg-table td.text {{ width: 50%; }}
 .neg-table .num {{ text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }}
@@ -76,6 +77,38 @@ a:focus-visible, button:focus-visible, [role="switch"]:focus-visible {{
 .prob-track {{ background: {SURFACE}; border: 1px solid #2E3238; height: 16px; }}
 .prob-fill {{ height: 100%; }}
 .prob-pct {{ text-align: right; font-variant-numeric: tabular-nums; }}
+/* Halaman aktif ditandai huruf tebal dan garis bawah aksen, bukan hanya latar abu. */
+[data-testid="stTopNavLink"][aria-current="page"],
+[data-testid="stSidebarNavLink"][aria-current="page"] {{
+  font-weight: 700; box-shadow: inset 0 -2px 0 {ACCENT}; border-radius: 6px 6px 0 0; }}
+/* Bilah alat grafik bawaan (Show data, Download as PNG, ...) berbahasa Inggris dan tidak
+   dibutuhkan BPH; tanpa ini juga ada empat langkah Tab tambahan sebelum filter. */
+[data-testid="stElementToolbar"] {{ display: none; }}
+/* Keterangan bawaan kotak unggah diganti lewat CSS karena Streamlit 1.67 belum menyediakan
+   pengaturannya. Tulisan tombol "Upload" sengaja tidak diganti: CSS hanya mengubah tampilan,
+   sehingga nama yang dibaca pembaca layar dan kontrol suara akan berbeda dari yang terlihat. */
+[data-testid="stFileUploaderDropzoneInstructions"] span {{ font-size: 0; }}
+[data-testid="stFileUploaderDropzoneInstructions"] span::after {{
+  content: "File CSV, maksimal 200 MB"; font-size: 14px; color: {MUTED}; }}
+.quote.clamp p:first-child {{ display: -webkit-box; -webkit-line-clamp: 4; line-clamp: 4;
+  -webkit-box-orient: vertical; overflow: hidden; }}
+.numbers-block {{ margin: 24px 0 40px 0; }}
+.numbers-block .numbers {{ margin: 0; }}
+.numbers-block .caption {{ margin: 8px 0 0 0; }}
+/* Di layar sempit setiap baris tabel menjadi blok: komentar dulu, lalu konteks dalam satu
+   baris kecil. Tabel lebar yang digeser ke samping menyembunyikan aslab dan praktikum. */
+@media (max-width: 640px) {{
+  /* Area sentuh centang dan saklar minimal 44 px; bawaannya hanya 21 px. */
+  [data-testid="stCheckbox"] label {{ min-height: 44px; align-items: center; }}
+  .neg-table thead {{ display: none; }}
+  .neg-table tr {{ display: block; padding: 12px 0; border-bottom: 1px solid #2E3238; }}
+  .neg-table td {{ display: inline; padding: 0; border: none; }}
+  .neg-table td.text {{ display: block; width: auto; margin-bottom: 4px; }}
+  .neg-table td:not(.text) {{ color: {MUTED}; font-size: 14px; white-space: normal; }}
+  .neg-table td:not(.text):not(:last-child)::after {{ content: " · "; }}
+  .neg-table td[data-label]::before {{ content: attr(data-label) " "; }}
+  .neg-table td.flag:empty {{ display: none; }}
+}}
 </style>
 """
 
@@ -119,12 +152,16 @@ def get_classifier() -> Classifier | None:
 def method_banner(method: str) -> None:
     if method == "inset":
         note("<strong>Label dari kamus InSet.</strong> Model IndoBERTweet belum terpasang, jadi "
-             "halaman ini memakai pembanding tanpa training. Label ditentukan dari jumlah bobot "
+             "halaman ini memakai pembanding tanpa pelatihan. Label ditentukan dari jumlah bobot "
              "kata yang ada di kamus, tanpa angka keyakinan.")
 
 
-def quote(text: str, meta: str = "", label: str = "Negatif") -> None:
-    """Garis kiri memakai warna kelas komentar, jadi bermakna, bukan hiasan."""
+def quote(text: str, meta: str = "", label: str = "Negatif", clamp: bool = False) -> None:
+    """Garis kiri memakai warna kelas komentar, jadi bermakna, bukan hiasan.
+
+    clamp memotong kutipan di empat baris; dipakai di Ringkasan karena teks lengkapnya ada di
+    tabel di bawahnya."""
     meta_html = f'<p class="meta">{esc(meta)}</p>' if meta else ""
-    st.markdown(f'<div class="quote" style="border-left-color:{LABEL_BAR_COLOR[label]}">'
+    cls = "quote clamp" if clamp else "quote"
+    st.markdown(f'<div class="{cls}" style="border-left-color:{LABEL_BAR_COLOR[label]}">'
                 f'<p>&ldquo;{esc(text)}&rdquo;</p>{meta_html}</div>', unsafe_allow_html=True)

@@ -23,16 +23,34 @@ class CsvReadError(Exception):
     pass
 
 
+class EmptyCsvError(CsvReadError):
+    """File terbaca sebagai CSV tetapi belum berisi baris data."""
+
+
+def _guess_sep(data: bytes) -> str:
+    """Pemisah ditebak dari baris header saja. Penebak bawaan pandas (sep=None) bisa memilih
+    huruf sebagai pemisah, misalnya header tunggal "Masukan" terpecah menjadi "M", "suk", "n"."""
+    header = data.lstrip(b"\xef\xbb\xbf").split(b"\n", 1)[0]
+    counts = {sep: header.count(sep.encode()) for sep in (",", ";", "\t")}
+    best = max(counts, key=counts.get)
+    return best if counts[best] else ","
+
+
 def _norm(name: str) -> str:
     return re.sub(r"[\s_]+", "", str(name).strip().lower())
 
 
 def read_csv(data: bytes) -> pd.DataFrame:
     """Membaca CSV ekspor Google Sheets. Pemisah koma atau titik koma dikenali otomatis."""
+    if not data.strip():
+        raise EmptyCsvError("file kosong")
+    if any(b < 9 or 13 < b < 32 for b in data[:2048]):
+        raise CsvReadError("bukan file teks")
+    sep = _guess_sep(data)
     last_error = None
     for encoding in ("utf-8-sig", "cp1252"):
         try:
-            df = pd.read_csv(io.BytesIO(data), sep=None, engine="python",
+            df = pd.read_csv(io.BytesIO(data), sep=sep, engine="python",
                              encoding=encoding, dtype=str, keep_default_na=False)
             break
         except UnicodeDecodeError as err:
@@ -42,7 +60,7 @@ def read_csv(data: bytes) -> pd.DataFrame:
     else:
         raise CsvReadError(str(last_error))
     if df.empty or len(df.columns) == 0:
-        raise CsvReadError("file kosong")
+        raise EmptyCsvError("tidak ada baris data")
     df.columns = [str(c).strip() for c in df.columns]
     return df
 

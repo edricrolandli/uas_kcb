@@ -8,7 +8,7 @@ import pandas as pd
 import streamlit as st
 
 from src.classifier import classify_in_batches
-from src.feedback import (LABELS, REVIEW_THRESHOLD, CsvReadError, aslab_codes,
+from src.feedback import (LABELS, REVIEW_THRESHOLD, CsvReadError, EmptyCsvError, aslab_codes,
                           find_context_columns, find_text_column, mask_names, NameMasker,
                           proportions_by, read_csv)
 from views.common import (BG, LABEL_BAR_COLOR, MUTED, NEG, TEXT, caption, esc, get_classifier,
@@ -17,13 +17,30 @@ from views.common import (BG, LABEL_BAR_COLOR, MUTED, NEG, TEXT, caption, esc, g
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "data" / "sample_feedback_anonymized.csv"
 ALL = "__semua__"
 
-MISSING_NOTES = {
-    "praktikum": ("Kolom Mata Praktikum tidak ada di file ini, jadi grafik per praktikum dan "
-                  "filter Praktikum tidak tersedia."),
-    "lab": "Kolom Lab tidak ada di file ini, jadi filter Lab tidak tersedia.",
-    "aslab": ("Kolom Aslab tidak ada di file ini, jadi filter Aslab dan saklar nama tidak "
-              "tersedia."),
+# Nama kolom dan bagian yang hilang jika kolom itu tidak ada di file.
+MISSING_PARTS = {
+    "praktikum": ("Mata Praktikum", ["grafik per praktikum", "filter Praktikum"]),
+    "lab": ("Lab", ["filter Lab"]),
+    "aslab": ("Aslab", ["filter Aslab", "saklar nama"]),
 }
+# Token dari praproses; di layar ditulis lebih jelas untuk BPH.
+NAME_TOKEN, NAME_TOKEN_SHOWN = "[aslab]", "[nama aslab]"
+
+
+def _join(items: list[str]) -> str:
+    if len(items) <= 2:
+        return " dan ".join(items)
+    return ", ".join(items[:-1]) + ", dan " + items[-1]
+
+
+def _missing_note(ctx: dict) -> str | None:
+    """Satu kalimat untuk semua kolom konteks yang tidak ada, bukan satu kalimat per kolom."""
+    missing = [key for key in MISSING_PARTS if ctx[key] is None]
+    if not missing:
+        return None
+    cols = _join([MISSING_PARTS[k][0] for k in missing])
+    parts = _join([p for k in missing for p in MISSING_PARTS[k][1]])
+    return f"Kolom {cols} tidak ada di file ini, jadi {parts} tidak tersedia."
 
 
 def _set_source(name: str, data: bytes, sample: bool) -> None:
@@ -110,15 +127,19 @@ def _classify(src: dict, df: pd.DataFrame, text_col: str, rows: pd.Index,
     return results
 
 
-def _numbers_line(results: pd.DataFrame) -> None:
+def _numbers_line(results: pd.DataFrame, skipped: int) -> None:
+    """Keterangan baris kosong ditulis rapat di bawah angka yang dijelaskannya."""
     total = len(results)
     counts = results["label"].value_counts().reindex(LABELS, fill_value=0)
     pct = round(100 * counts["Negatif"] / total)
     sep = '<span class="sep">·</span>'
+    note_html = (f'<p class="caption">{skipped} baris tanpa masukan dilewati.</p>'
+                 if skipped else "")
     st.markdown(
-        f'<p class="numbers">{total} komentar{sep}<span class="neg">{counts["Negatif"]} '
-        f'Negatif ({pct}%)</span>{sep}{counts["Netral"]} Netral{sep}'
-        f'{counts["Positif"]} Positif</p>', unsafe_allow_html=True)
+        f'<div class="numbers-block"><p class="numbers">{total} komentar{sep}'
+        f'<span class="neg">{counts["Negatif"]} Negatif ({pct}%)</span>{sep}'
+        f'{counts["Netral"]} Netral{sep}{counts["Positif"]} Positif</p>{note_html}</div>',
+        unsafe_allow_html=True)
 
 
 def _meta(row: pd.Series, ctx: dict) -> str:
@@ -176,24 +197,41 @@ def _chart(view: pd.DataFrame) -> None:
     st.markdown(f'<div class="legend">{legend}</div>', unsafe_allow_html=True)
 
 
-def _filters(view: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
+def _keep_choice(key: str, opts: list[str]) -> None:
+    """Pilihan lama yang tidak ada lagi di daftar dikembalikan ke Semua."""
+    if st.session_state.get(key, ALL) not in opts:
+        st.session_state[key] = ALL
+
+
+def _filters(negatives: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
              has_confidence: bool) -> dict:
+    """Pilihan Lab dan Aslab hanya berisi yang punya komentar Negatif untuk pilihan di kirinya,
+    supaya kombinasi yang dipilih tidak kosong."""
     present = [key for key in ("praktikum", "lab", "aslab") if ctx[key]]
     cols = dict(zip(present, st.columns(3)))
     chosen = {}
+    pool = negatives
     if ctx["praktikum"]:
-        opts = [ALL] + sorted(view["praktikum"].unique(), key=str.casefold)
+        opts = [ALL] + sorted(pool["praktikum"].unique(), key=str.casefold)
+        _keep_choice("f_praktikum", opts)
         chosen["praktikum"] = cols["praktikum"].selectbox(
             "Praktikum", opts, key="f_praktikum",
             format_func=lambda v: "Semua" if v == ALL else v)
+        if chosen["praktikum"] != ALL:
+            pool = pool[pool["praktikum"] == chosen["praktikum"]]
     if ctx["lab"]:
-        labs = sorted(view["lab"].unique(), key=lambda v: (not v.isdigit(), v.zfill(4)))
+        labs = sorted(pool["lab"].unique(), key=lambda v: (not v.isdigit(), v.zfill(4)))
+        _keep_choice("f_lab", [ALL] + labs)
         chosen["lab"] = cols["lab"].selectbox(
             "Lab", [ALL] + labs, key="f_lab", format_func=lambda v: "Semua" if v == ALL else v)
+        if chosen["lab"] != ALL:
+            pool = pool[pool["lab"] == chosen["lab"]]
     if ctx["aslab"]:
         by_code = {code: name for name, code in codes.items()}
+        aslabs = [ALL] + sorted(pool["aslab_kode"].unique())
+        _keep_choice("f_aslab", aslabs)
         chosen["aslab"] = cols["aslab"].selectbox(
-            "Aslab", [ALL] + sorted(by_code), key="f_aslab",
+            "Aslab", aslabs, key="f_aslab",
             format_func=lambda v: "Semua" if v == ALL else (by_code[v] if show_names else v))
     left, right = st.columns(2)
     # Centang tetap terlihat saat memakai InSet supaya pengguna tahu fiturnya ada, tetapi
@@ -239,28 +277,31 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
     head += ['<th class="num">Keyakinan</th>'] if has_confidence else ['<th class="num">Skor InSet</th>']
     if show_flag:
         head.append("<th>Status</th>")
+    # data-label dipakai CSS di layar sempit, saat header tabel disembunyikan.
     body = []
     for _, r in rows.iterrows():
         cells = [f'<td class="text">{esc(r["teks_tampil"])}</td>']
         if ctx["praktikum"]:
             cells.append(f"<td>{esc(r['praktikum'])}</td>")
         if ctx["lab"]:
-            cells.append(f"<td>{esc(r['lab'])}</td>")
+            cells.append(f'<td data-label="Lab">{esc(r["lab"])}</td>')
         if ctx["aslab"]:
             cells.append(f'<td class="nowrap">{esc(r["aslab_tampil"])}</td>')
         if has_confidence:
             conf = f"{r['keyakinan']:.2f}".replace(".", ",")
-            cells.append(f'<td class="num">{conf}</td>')
+            cells.append(f'<td class="num" data-label="keyakinan">{conf}</td>')
             if show_flag:
                 flag = "perlu dibaca" if r["perlu_dibaca"] else ""
                 cells.append(f'<td class="flag">{flag}</td>')
         else:
-            cells.append(f'<td class="num">{int(r["skor"])}</td>'.replace("-", "−"))
+            score = str(int(r["skor"])).replace("-", "−")
+            cells.append(f'<td class="num" data-label="skor InSet">{score}</td>')
         body.append("<tr>" + "".join(cells) + "</tr>")
+    # Tabel memanjang mengikuti halaman (tanpa wadah bergulir sendiri) supaya tidak ada dua
+    # batang gulir; header tetap menempel di atas saat digulir.
     table = (f'<div class="table-wrap"><table class="neg-table"><thead><tr>{"".join(head)}'
              f'</tr></thead><tbody>{"".join(body)}</tbody></table></div>')
-    with st.container(height=560 if len(rows) > 6 else "content", border=False):
-        st.markdown(table, unsafe_allow_html=True)
+    st.markdown(table, unsafe_allow_html=True)
     order = "keyakinan tertinggi" if has_confidence else "skor paling negatif"
     caption(f"{len(rows)} komentar, diurutkan dari {order}.")
 
@@ -276,7 +317,7 @@ def _download(df: pd.DataFrame, results: pd.DataFrame, text_col: str, ctx: dict,
     if results["keyakinan"].isna().all():
         out["skor_inset"] = results["skor"].astype("Int64")
     else:
-        out["keyakinan"] = results["keyakinan"].round(4)
+        out["keyakinan"] = results["keyakinan"].round(2)
         out["perlu_dibaca"] = results["perlu_dibaca"].map({True: "ya", False: ""})
     if method != "model":
         out["metode"] = "kamus InSet"
@@ -285,28 +326,43 @@ def _download(df: pd.DataFrame, results: pd.DataFrame, text_col: str, ctx: dict,
         if ctx["aslab"]:
             out[ctx["aslab"]] = out[ctx["aslab"]].str.strip().map(codes).fillna("")
     out = out.fillna({c: "" for c in ("label", "perlu_dibaca") if c in out})
+    if out.empty:
+        return
     if shown is None:
         label, suffix = "Unduh semua hasil (CSV)", "hasil_sentimen"
     else:
         label, suffix = f"Unduh {len(out)} komentar ini (CSV)", "komentar_negatif"
     st.download_button(label, out.to_csv(index=False).encode("utf-8-sig"),
-                       file_name=f"{Path(src_name).stem}_{suffix}.csv", mime="text/csv",
-                       disabled=out.empty)
+                       file_name=f"{Path(src_name).stem}_{suffix}.csv", mime="text/csv")
 
 
 def page() -> None:
     setup_page()
     st.title("Ringkasan masukan praktikan", anchor=False)
+    # Layar awal dan layar hasil punya slot sendiri. Slot yang tidak dipakai dikirim kosong,
+    # sehingga isi layar sebelumnya langsung hilang. Tanpa ini, tombol data contoh dan
+    # keterangannya tetap terlihat pudar di bawah bilah progres selama klasifikasi.
+    start_slot, result_slot = st.empty(), st.empty()
     src = st.session_state.get("source")
     if src is None:
-        _start_screen()
-        return
+        with start_slot.container():
+            _start_screen()
+    else:
+        with result_slot.container():
+            _content(src)
 
+
+def _content(src: dict) -> None:
     _file_line(src)
     try:
         if Path(src["name"]).suffix.lower() not in (".csv", ".txt"):
             raise CsvReadError(f"ekstensi {Path(src['name']).suffix}")
         df = read_csv(src["data"])
+    except EmptyCsvError as err:
+        print(f"CSV kosong: {err}")
+        note("File ini belum berisi baris masukan. Pastikan sheet yang diekspor sudah berisi "
+             "jawaban form, lalu unggah ulang.")
+        return
     except CsvReadError as err:
         print(f"CSV gagal dibaca: {err}")
         note("File ini tidak bisa dibaca sebagai CSV. Pastikan file diekspor dari Google Sheets "
@@ -317,9 +373,9 @@ def page() -> None:
     if not text_col:
         return
     ctx = find_context_columns(df)
-    for key, column in ctx.items():
-        if column is None:
-            caption(MISSING_NOTES[key])
+    missing = _missing_note(ctx)
+    if missing:
+        caption(missing)
 
     rows = df.index[df[text_col].str.strip() != ""]
     skipped = len(df) - len(rows)
@@ -340,7 +396,8 @@ def page() -> None:
     masker = None if show_names else NameMasker(aslab_names)
 
     view = results.copy()
-    view["teks_tampil"] = [mask_names(t, masker) for t in df.loc[rows, text_col].str.strip()]
+    view["teks_tampil"] = [mask_names(t, masker).replace(NAME_TOKEN, NAME_TOKEN_SHOWN)
+                           for t in df.loc[rows, text_col].str.strip()]
     for key in ("praktikum", "lab"):
         if ctx[key]:
             view[key] = df.loc[rows, ctx[key]].str.strip()
@@ -349,9 +406,7 @@ def page() -> None:
         view["aslab_kode"] = view["aslab"].map(codes)
         view["aslab_tampil"] = view["aslab"] if show_names else view["aslab_kode"]
 
-    _numbers_line(view)
-    if skipped:
-        caption(f"{skipped} baris tanpa masukan dilewati.")
+    _numbers_line(view, skipped)
 
     has_confidence = bool(results["keyakinan"].notna().any())
     negatives = view[view["label"] == "Negatif"]
@@ -360,8 +415,9 @@ def page() -> None:
     st.header("Kritik yang paling jelas", anchor=False)
     if negatives.empty:
         st.write("Tidak ada komentar Negatif di file ini.")
-    for _, row in negatives.head(3).iterrows():
-        quote(row["teks_tampil"], _meta(row, ctx))
+    # Komentar kembar (mis. dari praktikan berbeda) hanya dikutip sekali.
+    for _, row in negatives.drop_duplicates("teks_tampil").head(3).iterrows():
+        quote(row["teks_tampil"], _meta(row, ctx), clamp=True)
 
     if ctx["praktikum"]:
         st.header("Praktikum mana yang paling banyak menerima kritik?", anchor=False)
@@ -369,7 +425,7 @@ def page() -> None:
 
     if not negatives.empty:
         st.header("Komentar Negatif", anchor=False)
-        chosen = _filters(view, ctx, codes, show_names, has_confidence)
+        chosen = _filters(negatives, ctx, codes, show_names, has_confidence)
         shown = negatives
         if chosen.get("praktikum", ALL) != ALL:
             shown = shown[shown["praktikum"] == chosen["praktikum"]]

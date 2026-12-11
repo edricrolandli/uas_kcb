@@ -8,10 +8,20 @@ from views.common import (LABEL_BAR_COLOR, LABEL_TEXT_COLOR, caption, esc, get_c
                           method_banner, quote, setup_page)
 
 
+def _percentages(probs: dict) -> dict:
+    """Pembulatan sisa terbesar supaya ketiga persen selalu berjumlah 100."""
+    raw = {lab: 100 * probs[lab] for lab in LABELS}
+    out = {lab: int(v) for lab, v in raw.items()}
+    for lab in sorted(LABELS, key=lambda k: raw[k] - out[k], reverse=True)[:100 - sum(out.values())]:
+        out[lab] += 1
+    return out
+
+
 def _probabilities(result: dict) -> None:
     rows = []
+    pcts = _percentages(result["probs"])
     for lab in LABELS:
-        pct = round(100 * result["probs"][lab])
+        pct = pcts[lab]
         rows.append(
             f'<div class="prob-row"><span>{lab}</span>'
             f'<div class="prob-track"><div class="prob-fill" '
