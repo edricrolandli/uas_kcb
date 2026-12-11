@@ -157,12 +157,13 @@ def _chart(view: pd.DataFrame) -> None:
     long = proportions_by(view, "praktikum")
     order = long.drop_duplicates("praktikum")["praktikum"].tolist()
     long["urut"] = long["label"].map({lab: i for i, lab in enumerate(LABELS)})
-    summary = {}
-    for name, grp in long.groupby("praktikum"):
-        g = grp.set_index("label")
-        summary[name] = " · ".join(
-            f"{lab} {g.loc[lab, 'jumlah']} ({round(100 * g.loc[lab, 'persen'])}%)" for lab in LABELS)
-    long["rincian"] = long["praktikum"].map(summary)
+    # Tooltip memuat satu baris per kelas ("56 komentar (43%)"). Satu kalimat panjang berisi
+    # ketiga kelas terpotong di tengah angka dan sulit dibaca.
+    for lab in LABELS:
+        rows = long[long["label"] == lab].set_index("praktikum")
+        detail = rows["jumlah"].astype(str) + " komentar (" + (100 * rows["persen"]).round() \
+            .astype(int).astype(str) + "%)"
+        long[f"tt_{lab}"] = long["praktikum"].map(detail)
     ends = long.drop_duplicates("praktikum").assign(
         x0=0.0, x1=1.0, teks=lambda d: "Negatif " + (100 * d["persen_negatif"]).round()
         .astype(int).astype(str) + "%")
@@ -179,8 +180,8 @@ def _chart(view: pd.DataFrame) -> None:
                         scale=alt.Scale(domain=LABELS,
                                         range=[LABEL_BAR_COLOR[lab] for lab in LABELS])),
         order=alt.Order("urut:Q"),
-        tooltip=[alt.Tooltip("praktikum:N", title="Praktikum"),
-                 alt.Tooltip("rincian:N", title="Sebaran")],
+        tooltip=[alt.Tooltip("praktikum:N", title="Praktikum")]
+        + [alt.Tooltip(f"tt_{lab}:N", title=lab) for lab in LABELS],
     )
     names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=14,
                                       color=TEXT).encode(y=y, x="x0:Q", text="praktikum:N")
@@ -238,7 +239,9 @@ def _filters(negatives: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
     # dinonaktifkan karena kamus tidak punya angka keyakinan.
     review = left.checkbox(
         "Hanya yang perlu dibaca", key="f_review", disabled=not has_confidence,
-        help=(f"Komentar dengan keyakinan model di bawah {REVIEW_THRESHOLD:.1f}".replace(".", ",")
+        help=(("Tampilkan hanya komentar yang modelnya kurang yakin, yaitu keyakinan di bawah "
+               f"{REVIEW_THRESHOLD:.1f}. Label komentar seperti ini paling mungkin keliru, jadi "
+               "sebaiknya dibaca sendiri sebelum dipakai.").replace("0.6", "0,6")
               if has_confidence else
               "Butuh model IndoBERTweet. Kamus InSet tidak punya angka keyakinan."))
     chosen["review"] = review and has_confidence
