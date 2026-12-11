@@ -26,8 +26,9 @@ ON_ACCENT = "#FFFFFF"
 LABEL_TEXT_COLOR = {"Negatif": NEG, "Netral": MUTED, "Positif": POS_TEXT}
 LABEL_BAR_COLOR = {"Negatif": NEG, "Netral": NEU_BAR, "Positif": POS_BAR}
 
-MODEL_MISSING = ("Model belum ditemukan di folder `models/`. Ikuti langkah unduh model di "
-                 "README, lalu muat ulang halaman.")
+MODEL_MISSING = ("Model belum ditemukan di folder `models/` dan belum bisa diunduh dari "
+                 "Hugging Face. Periksa koneksi internet atau ikuti langkah unduh model di README, "
+                 "lalu muat ulang halaman.")
 INSET_MISSING = ("Kamus InSet belum bisa diunduh. Periksa koneksi internet, lalu muat ulang "
                  "halaman.")
 
@@ -131,7 +132,10 @@ def caption(text: str) -> None:
     st.markdown(f'<p class="caption">{text}</p>', unsafe_allow_html=True)
 
 
-@st.cache_resource(show_spinner=False)
+# Teks ini hanya muncul saat model pertama kali disiapkan. Di server baru, model diunduh dulu
+# dari Hugging Face, jadi tanpa keterangan halaman tampak diam selama beberapa menit.
+@st.cache_resource(show_spinner="Menyiapkan model. Saat pertama kali dibuka, model sekitar 440 MB "
+                                "diunduh dulu, jadi bisa memakan waktu beberapa menit.")
 def _cached_classifier() -> Classifier:
     return load_classifier()
 

@@ -2,6 +2,9 @@
 
 Model dibaca dari models/indobertweet_final/ (tidak masuk repo; unduh isi folder Drive
 03_model/indobertweet_final/). Lokasinya bisa diganti lewat variabel lingkungan KCB_MODEL_DIR.
+Jika folder itu tidak ada, model diunduh sekali dari Hugging Face Hub (KCB_MODEL_REPO, dikunci
+ke commit KCB_MODEL_REVISION) lalu disimpan di cache Hugging Face. Isi KCB_MODEL_REPO dengan
+"none" untuk mematikan unduhan, sehingga aplikasi memakai kamus InSet.
 
 Teks yang masuk harus sudah dibersihkan dengan src.preprocess.clean_text, sama seperti saat
 training. Aplikasi melakukannya di src.classifier.prepare.
@@ -18,6 +21,8 @@ from pathlib import Path
 
 MODEL_DIR = Path(os.environ.get(
     "KCB_MODEL_DIR", Path(__file__).resolve().parent.parent / "models" / "indobertweet_final"))
+MODEL_REPO = os.environ.get("KCB_MODEL_REPO", "edricrolandli/indobertweet-feedback-aslab").strip()
+MODEL_REVISION = os.environ.get("KCB_MODEL_REVISION", "e9f84478c65739e69f6bae79d1d0c61588405882")
 BATCH_SIZE = 32
 
 _cache: dict = {}
@@ -28,13 +33,28 @@ def is_model_available(model_dir: str | Path | None = None) -> bool:
     return (folder / "kcb_config.json").is_file() and (folder / "config.json").is_file()
 
 
+def _download() -> Path | None:
+    """Mengunduh model dari Hugging Face Hub. None jika unduhan dimatikan atau gagal."""
+    if MODEL_REPO.lower() in ("", "none"):
+        return None
+    from huggingface_hub import snapshot_download
+
+    try:
+        return Path(snapshot_download(MODEL_REPO, revision=MODEL_REVISION))
+    except Exception as err:
+        print(f"Model gagal diunduh dari {MODEL_REPO}: {err!r}")
+        return None
+
+
 def _load(model_dir: str | Path | None):
     folder = Path(model_dir) if model_dir else MODEL_DIR
     key = str(folder.resolve())
     if key in _cache:
         return _cache[key]
+    if not is_model_available(folder) and model_dir is None:
+        folder = _download() or folder
     if not is_model_available(folder):
-        # NotImplementedError membuat aplikasi memakai InSet sampai model diunduh.
+        # NotImplementedError membuat aplikasi memakai InSet sampai model tersedia.
         raise NotImplementedError(f"Model belum ada di {folder}")
 
     import torch

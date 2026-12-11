@@ -3,6 +3,9 @@ pandas==3.1.1
 numpy==2.5.5
 altair==6.3.0
 scikit-learn==1.9.1
-torch==2.15.0
+# Di Linux x86_64 dengan Python 3.13 (termasuk Streamlit Community Cloud) dipasang torch versi
+# CPU. Versi bawaan PyPI di Linux ikut menarik paket CUDA berukuran beberapa GB.
+torch==2.15.0; sys_platform != "linux" or platform_machine != "x86_64" or python_version != "3.13"
+torch @ https://download.pytorch.org/whl/cpu/torch-2.15.0%2Bcpu-cp313-cp313-manylinux_2_28_x86_64.whl ; sys_platform == "linux" and platform_machine == "x86_64" and python_version == "3.13"
 transformers==5.24.1
 emoji==2.16.0
