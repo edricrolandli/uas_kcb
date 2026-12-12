@@ -21,7 +21,7 @@ import streamlit as st
 
 from src.classifier import Classifier, ModelUnavailable, load_classifier
 
-APP_NAME = "Rekap Masukan Aslab IKLC"
+APP_NAME = "Sumthiz-up!"
 
 # Palet Tailwind slate. Angka dalam kurung adalah kontras terhadap SURFACE (slate-800).
 PAGE = "#000000"        # hitam pekat, latar halaman
