@@ -10,37 +10,42 @@ enableStaticServing = true
 base = "light"
 primaryColor = "#0065D9"
 linkColor = "#0057BD"
-backgroundColor = "#F3F5F9"
-secondaryBackgroundColor = "#E8ECF2"
-textColor = "#162033"
-borderColor = "#C3CBD6"
+backgroundColor = "#F4F7FC"
+secondaryBackgroundColor = "#EAF0FA"
+textColor = "#0F1B33"
+borderColor = "#D6DEEA"
 showWidgetBorder = true
-font = "Atkinson Hyperlegible Next, sans-serif"
-headingFont = "Bricolage Grotesque, sans-serif"
+font = "Plus Jakarta Sans, sans-serif"
+headingFont = "Plus Jakarta Sans, sans-serif"
 baseFontSize = 16
-baseRadius = "4px"
-buttonRadius = "4px"
-headingFontWeights = [700, 700, 600]
-headingFontSizes = ["40px", "24px", "18px"]
-redColor = "#BF2A30"
-greenColor = "#1D7660"
+baseRadius = "10px"
+buttonRadius = "10px"
+headingFontWeights = [800, 700, 700]
+headingFontSizes = ["44px", "22px", "18px"]
+redColor = "#D12F45"
+greenColor = "#0F8A6A"
 
 [[theme.fontFaces]]
-family = "Atkinson Hyperlegible Next"
-url = "app/static/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2"
+family = "Plus Jakarta Sans"
+url = "app/static/fonts/plus-jakarta-sans-latin-400-normal.woff2"
 weight = 400
 
 [[theme.fontFaces]]
-family = "Atkinson Hyperlegible Next"
-url = "app/static/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2"
-weight = 700
+family = "Plus Jakarta Sans"
+url = "app/static/fonts/plus-jakarta-sans-latin-500-normal.woff2"
+weight = 500
 
 [[theme.fontFaces]]
-family = "Bricolage Grotesque"
-url = "app/static/fonts/bricolage-grotesque-latin-600-normal.woff2"
+family = "Plus Jakarta Sans"
+url = "app/static/fonts/plus-jakarta-sans-latin-600-normal.woff2"
 weight = 600
 
 [[theme.fontFaces]]
-family = "Bricolage Grotesque"
-url = "app/static/fonts/bricolage-grotesque-latin-700-normal.woff2"
+family = "Plus Jakarta Sans"
+url = "app/static/fonts/plus-jakarta-sans-latin-700-normal.woff2"
 weight = 700
+
+[[theme.fontFaces]]
+family = "Plus Jakarta Sans"
+url = "app/static/fonts/plus-jakarta-sans-latin-800-normal.woff2"
+weight = 800

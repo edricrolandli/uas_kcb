@@ -11,9 +11,9 @@ from src.classifier import classify_in_batches
 from src.feedback import (LABELS, REVIEW_THRESHOLD, CsvReadError, EmptyCsvError, aslab_codes,
                           find_context_columns, find_text_column, mask_names, NameMasker,
                           proportions_by, read_csv)
-from views.common import (FONT_BODY, FONT_HEAD, LABEL_BAR_COLOR, MUTED, NEG, PAPER, TEXT, caption,
-                          esc, get_classifier, lead, method_banner, note, quote, section,
-                          setup_page)
+from views.common import (FONT, LABEL_BAR_COLOR, LABEL_HERO_COLOR, MUTED, NEG, SURFACE, TEXT,
+                          caption, card, esc, get_classifier, hero, method_banner, note, pill,
+                          quote, section, setup_page)
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "data" / "sample_feedback_anonymized.csv"
 ALL = "__semua__"
@@ -56,35 +56,37 @@ def _reset() -> None:
 
 def _format_example() -> None:
     """Contoh susunan kolom, supaya BPH tahu bentuk file sebelum mengekspor dari Google Sheets."""
+    section("Bentuk file yang dibaca", "Ekspor sheet jawaban form sebagai CSV.")
     st.markdown(
-        '<p class="format-head">Bentuk file yang dibaca</p>'
-        '<table class="format-table"><thead><tr><th>Mata Praktikum</th><th>Lab</th>'
-        '<th>Aslab</th><th class="req">Masukan</th></tr></thead><tbody><tr><td>Basis Data</td>'
-        '<td>6</td><td>Aslab-14</td><td>Materinya jelas bang</td></tr>'
-        '</tbody></table>', unsafe_allow_html=True)
-    caption("Hanya kolom berisi teks masukan yang wajib. Namanya boleh Masukan, Komentar, Saran, "
-            "atau Feedback. Kolom Mata Praktikum, Lab, dan Aslab dipakai untuk grafik dan filter "
-            "jika ada.")
+        '<div class="format-cols"><span class="req">Masukan</span><span>Mata Praktikum</span>'
+        '<span>Lab</span><span>Aslab</span></div>'
+        '<div class="format-example"><b>Contoh satu baris:</b> Basis Data, 6, Aslab-14, '
+        '&ldquo;Materinya jelas bang&rdquo;</div>', unsafe_allow_html=True)
+    caption("Kolom teks masukan boleh bernama Masukan, Komentar, Saran, atau Feedback. Kolom "
+            "Mata Praktikum, Lab, dan Aslab dipakai untuk grafik dan filter jika ada.")
 
 
 def _start_screen() -> None:
-    lead("Unggah file feedback satu semester untuk melihat komentar mana yang berisi kritik "
-         "atau saran perbaikan.")
-    left, right = st.columns([3, 2], gap="large")
-    with left:
-        uploaded = st.file_uploader("Pilih file feedback", key="uploader")
+    hero("Ringkasan masukan praktikan",
+         "Unggah file feedback satu semester. Aplikasi menandai komentar yang berisi kritik "
+         "atau saran perbaikan, lalu merangkumnya per praktikum.")
+    left, right = st.columns([3, 2], gap="medium")
+    with left, card("upload"):
+        section("Unggah file", "Satu file CSV untuk satu semester.")
+        uploaded = st.file_uploader("Pilih file feedback", key="uploader",
+                                    label_visibility="collapsed")
         if uploaded is not None:
             _set_source(uploaded.name, uploaded.getvalue(), sample=False)
             st.rerun()
         st.write("")
-        if st.button("Coba dengan data contoh"):
+        if st.button("Coba dengan data contoh", type="primary"):
             if SAMPLE_PATH.exists():
                 _set_source(SAMPLE_PATH.name, SAMPLE_PATH.read_bytes(), sample=True)
                 st.rerun()
             else:
                 note("File data contoh belum ada di folder <code>data/</code>.")
         caption("30 komentar dengan nama aslab yang sudah diganti kode.")
-    with right:
+    with right, card("format"):
         _format_example()
 
 
@@ -143,7 +145,7 @@ def _classify(src: dict, df: pd.DataFrame, text_col: str, rows: pd.Index,
 
 
 def _numbers_line(results: pd.DataFrame, skipped: int) -> None:
-    """Kesimpulan semester: satu kalimat, pita proporsi tiga kelas, lalu jumlah per kelas.
+    """Kesimpulan semester di dalam hero: kalimat, pita proporsi, dan tiga ubin jumlah.
 
     Pita memakai urutan Negatif, Netral, Positif seperti grafik per praktikum di bawahnya."""
     total = len(results)
@@ -154,18 +156,19 @@ def _numbers_line(results: pd.DataFrame, skipped: int) -> None:
     else:
         sentence = f"{neg} dari {total} komentar berisi kritik atau saran perbaikan."
     ribbon = "".join(
-        f'<span style="flex:{int(counts[lab])};background:{LABEL_BAR_COLOR[lab]}"></span>'
+        f'<span style="flex:{int(counts[lab])};background:{LABEL_HERO_COLOR[lab]}"></span>'
         for lab in LABELS if counts[lab])
-    key = "".join(
-        f'<span style="--sw:{LABEL_BAR_COLOR[lab]}"><b>{int(counts[lab])}</b> {lab} '
-        f'({round(100 * counts[lab] / total)}%)</span>' for lab in LABELS)
-    note_html = (f'<p class="caption">{skipped} baris tanpa masukan dilewati.</p>'
+    tiles = "".join(
+        f'<div class="tile" style="--sw:{LABEL_HERO_COLOR[lab]}"><span class="t-label">{lab}</span>'
+        f'<span class="t-num"><b>{int(counts[lab])}</b><span>{round(100 * counts[lab] / total)}%'
+        f'</span></span></div>' for lab in LABELS)
+    note_html = (f'<p class="hero-note">{skipped} baris tanpa masukan dilewati.</p>'
                  if skipped else "")
     st.markdown(
         f'<div class="verdict"><p class="verdict-text">{sentence}</p>'
         f'<div class="ribbon" role="img" aria-label="Proporsi: '
         f'{", ".join(f"{int(counts[lab])} {lab}" for lab in LABELS)}">{ribbon}</div>'
-        f'<p class="ribbon-key">{key}</p>{note_html}</div>', unsafe_allow_html=True)
+        f'<div class="tiles">{tiles}</div>{note_html}</div>', unsafe_allow_html=True)
 
 
 def _meta(row: pd.Series, ctx: dict) -> list[str]:
@@ -197,7 +200,7 @@ def _chart(view: pd.DataFrame) -> None:
     # Nama praktikum dan persen Negatif ditulis di atas bar, bukan di sumbu, supaya bar
     # tetap selebar wadah di layar HP.
     y = alt.Y("praktikum:N", sort=order, title=None, axis=None)
-    bars = alt.Chart(long).mark_bar(stroke=PAPER, strokeWidth=3, size=16, yOffset=10).encode(
+    bars = alt.Chart(long).mark_bar(stroke=SURFACE, strokeWidth=3, size=14, yOffset=10, cornerRadius=4).encode(
         y=y,
         x=alt.X("persen:Q", stack="zero", scale=alt.Scale(domain=[0, 1]), title=None,
                 axis=alt.Axis(format="%", values=[0, 0.5, 1], grid=False, domain=False,
@@ -210,14 +213,14 @@ def _chart(view: pd.DataFrame) -> None:
         + [alt.Tooltip(f"tt_{lab}:N", title=lab) for lab in LABELS],
     )
     names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=15,
-                                      color=TEXT, font=FONT_HEAD, fontWeight=600).encode(y=y, x="x0:Q", text="praktikum:N")
+                                      color=TEXT, font=FONT, fontWeight=700).encode(y=y, x="x0:Q", text="praktikum:N")
     shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=14,
                                        color=NEG, fontWeight=700).encode(
         y=y, x="x1:Q", text="teks:N")
     chart = (alt.layer(bars, names, shares)
              .properties(height=56 * len(order), padding={"left": 0, "top": 4, "bottom": 4,
                                                           "right": 4})
-             .configure(background="transparent", font=FONT_BODY)
+             .configure(background="transparent", font=FONT)
              .configure_view(stroke=None))
     st.altair_chart(chart, theme=None, width="stretch")
     legend = "".join(f'<span style="--sw:{LABEL_BAR_COLOR[lab]}">{lab}</span>' for lab in LABELS)
@@ -319,14 +322,15 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
         if ctx["praktikum"]:
             cells.append(f"<td>{esc(r['praktikum'])}</td>")
         if ctx["lab"]:
-            cells.append(f'<td data-label="Lab">{esc(r["lab"])}</td>')
+            cells.append(f'<td>{pill("Lab " + str(r["lab"]))}</td>')
         if ctx["aslab"]:
-            cells.append(f'<td class="nowrap">{esc(r["aslab_tampil"])}</td>')
+            cells.append(f'<td class="nowrap">{pill(r["aslab_tampil"])}</td>')
         if has_confidence:
             conf = f"{r['keyakinan']:.2f}".replace(".", ",")
-            cells.append(f'<td class="num" data-label="keyakinan">{conf}</td>')
+            cells.append(f'<td class="num" data-label="keyakinan"><span class="conf">'
+                         f'<i style="--w:{100 * r["keyakinan"]:.0f}%"></i>{conf}</span></td>')
             if show_flag:
-                flag = "perlu dibaca" if r["perlu_dibaca"] else ""
+                flag = '<span class="flag-pill">Perlu dibaca</span>' if r["perlu_dibaca"] else ""
                 cells.append(f'<td class="flag">{flag}</td>')
         else:
             score = str(int(r["skor"])).replace("-", "−")
@@ -373,7 +377,6 @@ def _download(df: pd.DataFrame, results: pd.DataFrame, text_col: str, ctx: dict,
 
 def page() -> None:
     setup_page()
-    st.title("Ringkasan masukan praktikan", anchor=False)
     # Layar awal dan layar hasil punya slot sendiri. Slot yang tidak dipakai dikirim kosong,
     # sehingga isi layar sebelumnya langsung hilang. Tanpa ini, tombol data contoh dan
     # keterangannya tetap terlihat pudar di bawah bilah progres selama klasifikasi.
@@ -388,7 +391,9 @@ def page() -> None:
 
 
 def _content(src: dict) -> None:
-    _file_line(src)
+    top = hero("Ringkasan masukan praktikan")
+    with top:
+        _file_line(src)
     try:
         if Path(src["name"]).suffix.lower() not in (".csv", ".txt"):
             raise CsvReadError(f"ekstensi {Path(src['name']).suffix}")
@@ -441,32 +446,38 @@ def _content(src: dict) -> None:
         view["aslab_kode"] = view["aslab"].map(codes)
         view["aslab_tampil"] = view["aslab"] if show_names else view["aslab_kode"]
 
-    _numbers_line(view, skipped)
+    with top:
+        _numbers_line(view, skipped)
 
     has_confidence = bool(results["keyakinan"].notna().any())
     negatives = view[view["label"] == "Negatif"]
     negatives = (negatives.sort_values("keyakinan", ascending=False) if has_confidence
                  else negatives.sort_values("skor", kind="stable"))
-    section("Kritik yang paling jelas")
     if negatives.empty:
-        st.write("Tidak ada komentar Negatif di file ini.")
+        section("Kritik yang paling jelas", "Tidak ada komentar Negatif di file ini.")
     else:
-        text = ("Tiga komentar Negatif dengan keyakinan model tertinggi." if has_confidence
+        section("Kritik yang paling jelas",
+                "Tiga komentar Negatif dengan keyakinan model tertinggi." if has_confidence
                 else "Tiga komentar dengan skor InSet paling negatif.")
-        st.markdown(f'<p class="caption section-caption">{text}</p>', unsafe_allow_html=True)
     # Komentar kembar (mis. dari praktikan berbeda) hanya dikutip sekali.
-    top = negatives.drop_duplicates("teks_tampil").head(3)
-    if not top.empty:
-        for col, (_, row) in zip(st.columns(3, gap="medium"), top.iterrows()):
+    best = negatives.drop_duplicates("teks_tampil").head(3)
+    if not best.empty:
+        for col, (_, row) in zip(st.columns(3, gap="medium"), best.iterrows()):
             with col:
                 quote(row["teks_tampil"], _meta(row, ctx), clamp=True)
+    st.write("")
 
     if ctx["praktikum"]:
-        section("Praktikum mana yang paling banyak menerima kritik?")
-        _chart(view)
+        with card("chart"):
+            section("Praktikum mana yang paling banyak menerima kritik?",
+                    "Diurutkan dari persentase komentar Negatif tertinggi.")
+            _chart(view)
 
-    if not negatives.empty:
-        section("Semua komentar Negatif")
+    if negatives.empty:
+        _download(df, results, text_col, ctx, codes, masker, show_names, clf.method, src["name"])
+        return
+    with card("table"):
+        section("Semua komentar Negatif", "Saring per praktikum, lab, atau aslab.")
         chosen = _filters(negatives, ctx, codes, show_names, has_confidence)
         shown = negatives
         if chosen.get("praktikum", ALL) != ALL:
@@ -484,6 +495,3 @@ def _content(src: dict) -> None:
         st.write("")
         _download(df, results, text_col, ctx, codes, masker, show_names, clf.method,
                   src["name"], shown=shown.index)
-    else:
-        st.write("")
-        _download(df, results, text_col, ctx, codes, masker, show_names, clf.method, src["name"])

@@ -4,8 +4,8 @@ import streamlit as st
 
 from src.classifier import classify_in_batches
 from src.feedback import LABELS, REVIEW_THRESHOLD
-from views.common import (LABEL_BAR_COLOR, LABEL_TEXT_COLOR, caption, esc, get_classifier, lead,
-                          method_banner, quote, setup_page)
+from views.common import (LABEL_BAR_COLOR, LABEL_SOFT_COLOR, LABEL_TEXT_COLOR, caption, card, esc,
+                          get_classifier, hero, method_banner, quote, section, setup_page)
 
 
 def _percentages(probs: dict) -> dict:
@@ -49,9 +49,10 @@ def _inset_detail(result: dict) -> None:
 
 def _result(text: str, result: dict) -> None:
     label = result["label"]
-    st.markdown(f'<p class="result-kicker">Sentimen komentar ini</p>'
-                f'<div class="result-label" style="color:{LABEL_TEXT_COLOR[label]}">{label}</div>',
-                unsafe_allow_html=True)
+    st.markdown(f'<div class="result-head" style="--soft:{LABEL_SOFT_COLOR[label]}">'
+                f'<p class="result-kicker">Sentimen komentar ini</p>'
+                f'<div class="result-label" style="color:{LABEL_TEXT_COLOR[label]}">{label}</div>'
+                f'</div>', unsafe_allow_html=True)
     quote(text, label=label)
     if result["probs"] is None:
         _inset_detail(result)
@@ -63,29 +64,34 @@ def _result(text: str, result: dict) -> None:
 
 def page() -> None:
     setup_page()
-    st.title("Cek satu komentar", anchor=False)
-    lead("Tempel atau ketik satu masukan praktikan untuk melihat sentimennya. Komentar tidak "
-         "disimpan.")
+    hero("Cek satu komentar",
+         "Tempel atau ketik satu masukan praktikan untuk melihat sentimennya. Komentar hanya "
+         "diproses di sesi ini dan tidak disimpan.")
 
     clf = get_classifier()
     if clf is None:
         return
     method_banner(clf.method)
 
-    left, right = st.columns(2, gap="large")
-    # Form, bukan tombol yang nonaktif saat kosong: Streamlit baru mengirim isi kotak teks
-    # ketika fokus pindah, sehingga klik pertama pada tombol nonaktif akan hilang.
-    with left, st.form("check_form", border=False):
-        text = st.text_area("Komentar", key="check_text", height=180,
-                            placeholder="Contoh: penjelasannya terlalu cepat bang, "
-                                        "tolong diulang bagian join")
-        clicked = st.form_submit_button("Cek sentimen", type="primary")
+    left, right = st.columns(2, gap="medium")
+    with left, card("input"):
+        section("Komentar", "Satu komentar per pengecekan.")
+        # Form, bukan tombol yang nonaktif saat kosong: Streamlit baru mengirim isi kotak teks
+        # ketika fokus pindah, sehingga klik pertama pada tombol nonaktif akan hilang.
+        with st.form("check_form", border=False):
+            text = st.text_area("Komentar", key="check_text", height=200,
+                                label_visibility="collapsed",
+                                placeholder="Contoh: penjelasannya terlalu cepat bang, "
+                                            "tolong diulang bagian join")
+            clicked = st.form_submit_button("Cek sentimen", type="primary")
+        empty_msg = st.empty()
 
-    with right:
+    with right, card("result"):
+        section("Hasil")
         area = st.empty()
     if clicked and not text.strip():
         st.session_state.pop("check_result", None)
-        with left:
+        with empty_msg:
             caption("Komentar masih kosong. Ketik atau tempel satu komentar dulu.")
     elif clicked:
         area.write("Memeriksa komentar...")
@@ -95,5 +101,6 @@ def page() -> None:
         with area.container():
             _result(*st.session_state.check_result)
     else:
-        area.markdown('<div class="result-empty">Hasilnya muncul di sini: label sentimen dan '
-                      'seberapa yakin model terhadap setiap kelas.</div>', unsafe_allow_html=True)
+        area.markdown('<div class="result-empty"><div><b>Belum ada komentar yang dicek</b>'
+                      'Hasilnya muncul di sini: label sentimen dan seberapa yakin model '
+                      'terhadap setiap kelas.</div></div>', unsafe_allow_html=True)
