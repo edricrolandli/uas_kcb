@@ -68,8 +68,8 @@ def _format_example() -> None:
 
 
 def _start_screen() -> None:
-    hero("Ringkasan masukan praktikan",
-         "Unggah file feedback satu semester. Aplikasi menandai komentar yang berisi kritik "
+    hero("Summary feedback anda dalam 3 detik!",
+         "Unggah file feedback anda. Aplikasi menandai komentar yang berisi kritik "
          "atau saran perbaikan, lalu merangkumnya per praktikum.")
     left, right = st.columns([3, 2], gap="medium")
     with left, card("upload"):
@@ -391,7 +391,7 @@ def page() -> None:
 
 
 def _content(src: dict) -> None:
-    top = hero("Ringkasan masukan praktikan")
+    top = hero("Summary feedback anda dalam 3 detik!")
     with top:
         _file_line(src)
     try:
