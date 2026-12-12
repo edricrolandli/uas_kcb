@@ -7,23 +7,23 @@ toolbarMode = "minimal"
 enableStaticServing = true
 
 [theme]
-base = "light"
+base = "dark"
 primaryColor = "#0065D9"
-linkColor = "#0057BD"
-backgroundColor = "#F4F7FC"
-secondaryBackgroundColor = "#EAF0FA"
-textColor = "#0F1B33"
-borderColor = "#D6DEEA"
+linkColor = "#6AAAF5"
+backgroundColor = "#10141C"
+secondaryBackgroundColor = "#1E2532"
+textColor = "#E6EAF2"
+borderColor = "#2E3748"
 showWidgetBorder = true
 font = "Plus Jakarta Sans, sans-serif"
 headingFont = "Plus Jakarta Sans, sans-serif"
 baseFontSize = 16
-baseRadius = "10px"
-buttonRadius = "10px"
+baseRadius = "8px"
+buttonRadius = "8px"
 headingFontWeights = [800, 700, 700]
-headingFontSizes = ["44px", "22px", "18px"]
-redColor = "#D12F45"
-greenColor = "#0F8A6A"
+headingFontSizes = ["40px", "20px", "16px"]
+redColor = "#F2677A"
+greenColor = "#3FC79A"
 
 [[theme.fontFaces]]
 family = "Plus Jakarta Sans"

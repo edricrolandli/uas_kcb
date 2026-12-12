@@ -200,11 +200,11 @@ def _chart(view: pd.DataFrame) -> None:
     # Nama praktikum dan persen Negatif ditulis di atas bar, bukan di sumbu, supaya bar
     # tetap selebar wadah di layar HP.
     y = alt.Y("praktikum:N", sort=order, title=None, axis=None)
-    bars = alt.Chart(long).mark_bar(stroke=SURFACE, strokeWidth=3, size=14, yOffset=10, cornerRadius=4).encode(
+    bars = alt.Chart(long).mark_bar(stroke=SURFACE, strokeWidth=2, size=12, yOffset=10, cornerRadius=3).encode(
         y=y,
         x=alt.X("persen:Q", stack="zero", scale=alt.Scale(domain=[0, 1]), title=None,
                 axis=alt.Axis(format="%", values=[0, 0.5, 1], grid=False, domain=False,
-                              ticks=False, labelColor=MUTED, labelFontSize=12)),
+                              ticks=False, labelColor=MUTED, labelFontSize=13)),
         color=alt.Color("label:N", legend=None,
                         scale=alt.Scale(domain=LABELS,
                                         range=[LABEL_BAR_COLOR[lab] for lab in LABELS])),
@@ -213,8 +213,8 @@ def _chart(view: pd.DataFrame) -> None:
         + [alt.Tooltip(f"tt_{lab}:N", title=lab) for lab in LABELS],
     )
     names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=15,
-                                      color=TEXT, font=FONT, fontWeight=700).encode(y=y, x="x0:Q", text="praktikum:N")
-    shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=14,
+                                      color=TEXT, font=FONT, fontWeight=600).encode(y=y, x="x0:Q", text="praktikum:N")
+    shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=15,
                                        color=NEG, fontWeight=700).encode(
         y=y, x="x1:Q", text="teks:N")
     chart = (alt.layer(bars, names, shares)
