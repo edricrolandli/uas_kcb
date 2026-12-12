@@ -1,17 +1,46 @@
 [client]
 toolbarMode = "minimal"
 
+[server]
+# Font disimpan di static/fonts supaya aplikasi tetap tampil benar tanpa internet
+# (misalnya saat presentasi offline) dan tidak bergantung pada Google Fonts.
+enableStaticServing = true
+
 [theme]
-base = "dark"
+base = "light"
 primaryColor = "#0065D9"
-linkColor = "#5C9EEB"
-backgroundColor = "#14161A"
-secondaryBackgroundColor = "#1C1F24"
-textColor = "#ECEAE4"
-borderColor = "#6B7280"
+linkColor = "#0057BD"
+backgroundColor = "#F3F5F9"
+secondaryBackgroundColor = "#E8ECF2"
+textColor = "#162033"
+borderColor = "#C3CBD6"
 showWidgetBorder = true
-font = "Nunito:https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700&display=swap, sans-serif"
+font = "Atkinson Hyperlegible Next, sans-serif"
+headingFont = "Bricolage Grotesque, sans-serif"
 baseFontSize = 16
-baseRadius = "6px"
-headingFontWeights = 700
-headingFontSizes = ["28px", "20px", "18px"]
+baseRadius = "4px"
+buttonRadius = "4px"
+headingFontWeights = [700, 700, 600]
+headingFontSizes = ["40px", "24px", "18px"]
+redColor = "#BF2A30"
+greenColor = "#1D7660"
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2"
+weight = 400
+
+[[theme.fontFaces]]
+family = "Atkinson Hyperlegible Next"
+url = "app/static/fonts/atkinson-hyperlegible-next-latin-700-normal.woff2"
+weight = 700
+
+[[theme.fontFaces]]
+family = "Bricolage Grotesque"
+url = "app/static/fonts/bricolage-grotesque-latin-600-normal.woff2"
+weight = 600
+
+[[theme.fontFaces]]
+family = "Bricolage Grotesque"
+url = "app/static/fonts/bricolage-grotesque-latin-700-normal.woff2"
+weight = 700

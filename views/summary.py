@@ -11,8 +11,9 @@ from src.classifier import classify_in_batches
 from src.feedback import (LABELS, REVIEW_THRESHOLD, CsvReadError, EmptyCsvError, aslab_codes,
                           find_context_columns, find_text_column, mask_names, NameMasker,
                           proportions_by, read_csv)
-from views.common import (BG, LABEL_BAR_COLOR, MUTED, NEG, TEXT, caption, esc, get_classifier,
-                          method_banner, note, quote, setup_page)
+from views.common import (FONT_BODY, FONT_HEAD, LABEL_BAR_COLOR, MUTED, NEG, PAPER, TEXT, caption,
+                          esc, get_classifier, lead, method_banner, note, quote, section,
+                          setup_page)
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "data" / "sample_feedback_anonymized.csv"
 ALL = "__semua__"
@@ -53,32 +54,46 @@ def _reset() -> None:
         st.session_state.pop(key, None)
 
 
-def _start_screen() -> None:
-    st.markdown('<p class="lead">Unggah file feedback satu semester untuk melihat komentar mana '
-                'yang berisi kritik atau saran perbaikan.</p>', unsafe_allow_html=True)
-    uploaded = st.file_uploader("Pilih file feedback", key="uploader")
-    caption('Butuh kolom berisi teks masukan, misalnya "Masukan". Kolom Mata Praktikum, Lab, '
-            'dan Aslab dipakai untuk ringkasan jika ada.')
-    if uploaded is not None:
-        _set_source(uploaded.name, uploaded.getvalue(), sample=False)
-        st.rerun()
+def _format_example() -> None:
+    """Contoh susunan kolom, supaya BPH tahu bentuk file sebelum mengekspor dari Google Sheets."""
+    st.markdown(
+        '<p class="format-head">Bentuk file yang dibaca</p>'
+        '<table class="format-table"><thead><tr><th>Mata Praktikum</th><th>Lab</th>'
+        '<th>Aslab</th><th class="req">Masukan</th></tr></thead><tbody><tr><td>Basis Data</td>'
+        '<td>6</td><td>Aslab-14</td><td>Materinya jelas bang</td></tr>'
+        '</tbody></table>', unsafe_allow_html=True)
+    caption("Hanya kolom berisi teks masukan yang wajib. Namanya boleh Masukan, Komentar, Saran, "
+            "atau Feedback. Kolom Mata Praktikum, Lab, dan Aslab dipakai untuk grafik dan filter "
+            "jika ada.")
 
-    st.write("")
-    if st.button("Coba dengan data contoh"):
-        if SAMPLE_PATH.exists():
-            _set_source(SAMPLE_PATH.name, SAMPLE_PATH.read_bytes(), sample=True)
+
+def _start_screen() -> None:
+    lead("Unggah file feedback satu semester untuk melihat komentar mana yang berisi kritik "
+         "atau saran perbaikan.")
+    left, right = st.columns([3, 2], gap="large")
+    with left:
+        uploaded = st.file_uploader("Pilih file feedback", key="uploader")
+        if uploaded is not None:
+            _set_source(uploaded.name, uploaded.getvalue(), sample=False)
             st.rerun()
-        else:
-            note("File data contoh belum ada di folder <code>data/</code>.")
-    caption("Data contoh sudah disamarkan.")
+        st.write("")
+        if st.button("Coba dengan data contoh"):
+            if SAMPLE_PATH.exists():
+                _set_source(SAMPLE_PATH.name, SAMPLE_PATH.read_bytes(), sample=True)
+                st.rerun()
+            else:
+                note("File data contoh belum ada di folder <code>data/</code>.")
+        caption("30 komentar dengan nama aslab yang sudah diganti kode.")
+    with right:
+        _format_example()
 
 
 def _file_line(src: dict) -> None:
     left, right = st.columns([4, 1], vertical_alignment="center")
-    left.markdown(f"File: **{esc(src['name'])}**")
+    kind = "Data contoh yang sudah disamarkan" if src["sample"] else "File"
+    left.markdown(f'<p class="file-line">{kind}: <strong>{esc(src["name"])}</strong></p>',
+                  unsafe_allow_html=True)
     right.button("Ganti file", on_click=_reset, width="stretch")
-    if src["sample"]:
-        caption("Ini data contoh yang sudah disamarkan.")
 
 
 def _choose_text_column(df: pd.DataFrame) -> str | None:
@@ -128,21 +143,32 @@ def _classify(src: dict, df: pd.DataFrame, text_col: str, rows: pd.Index,
 
 
 def _numbers_line(results: pd.DataFrame, skipped: int) -> None:
-    """Keterangan baris kosong ditulis rapat di bawah angka yang dijelaskannya."""
+    """Kesimpulan semester: satu kalimat, pita proporsi tiga kelas, lalu jumlah per kelas.
+
+    Pita memakai urutan Negatif, Netral, Positif seperti grafik per praktikum di bawahnya."""
     total = len(results)
     counts = results["label"].value_counts().reindex(LABELS, fill_value=0)
-    pct = round(100 * counts["Negatif"] / total)
-    sep = '<span class="sep">·</span>'
+    neg = int(counts["Negatif"])
+    if neg == 0:
+        sentence = f"Tidak ada kritik di antara {total} komentar semester ini."
+    else:
+        sentence = f"{neg} dari {total} komentar berisi kritik atau saran perbaikan."
+    ribbon = "".join(
+        f'<span style="flex:{int(counts[lab])};background:{LABEL_BAR_COLOR[lab]}"></span>'
+        for lab in LABELS if counts[lab])
+    key = "".join(
+        f'<span style="--sw:{LABEL_BAR_COLOR[lab]}"><b>{int(counts[lab])}</b> {lab} '
+        f'({round(100 * counts[lab] / total)}%)</span>' for lab in LABELS)
     note_html = (f'<p class="caption">{skipped} baris tanpa masukan dilewati.</p>'
                  if skipped else "")
     st.markdown(
-        f'<div class="numbers-block"><p class="numbers">{total} komentar{sep}'
-        f'<span class="neg">{counts["Negatif"]} Negatif ({pct}%)</span>{sep}'
-        f'{counts["Netral"]} Netral{sep}{counts["Positif"]} Positif</p>{note_html}</div>',
-        unsafe_allow_html=True)
+        f'<div class="verdict"><p class="verdict-text">{sentence}</p>'
+        f'<div class="ribbon" role="img" aria-label="Proporsi: '
+        f'{", ".join(f"{int(counts[lab])} {lab}" for lab in LABELS)}">{ribbon}</div>'
+        f'<p class="ribbon-key">{key}</p>{note_html}</div>', unsafe_allow_html=True)
 
 
-def _meta(row: pd.Series, ctx: dict) -> str:
+def _meta(row: pd.Series, ctx: dict) -> list[str]:
     parts = []
     if ctx["praktikum"]:
         parts.append(row["praktikum"])
@@ -150,7 +176,7 @@ def _meta(row: pd.Series, ctx: dict) -> str:
         parts.append(f"Lab {row['lab']}")
     if ctx["aslab"]:
         parts.append(row["aslab_tampil"])
-    return " · ".join(p for p in parts if p)
+    return [p for p in parts if p]
 
 
 def _chart(view: pd.DataFrame) -> None:
@@ -171,7 +197,7 @@ def _chart(view: pd.DataFrame) -> None:
     # Nama praktikum dan persen Negatif ditulis di atas bar, bukan di sumbu, supaya bar
     # tetap selebar wadah di layar HP.
     y = alt.Y("praktikum:N", sort=order, title=None, axis=None)
-    bars = alt.Chart(long).mark_bar(stroke=BG, strokeWidth=2, size=20, yOffset=10).encode(
+    bars = alt.Chart(long).mark_bar(stroke=PAPER, strokeWidth=3, size=16, yOffset=10).encode(
         y=y,
         x=alt.X("persen:Q", stack="zero", scale=alt.Scale(domain=[0, 1]), title=None,
                 axis=alt.Axis(format="%", values=[0, 0.5, 1], grid=False, domain=False,
@@ -183,15 +209,15 @@ def _chart(view: pd.DataFrame) -> None:
         tooltip=[alt.Tooltip("praktikum:N", title="Praktikum")]
         + [alt.Tooltip(f"tt_{lab}:N", title=lab) for lab in LABELS],
     )
-    names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=14,
-                                      color=TEXT).encode(y=y, x="x0:Q", text="praktikum:N")
+    names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=15,
+                                      color=TEXT, font=FONT_HEAD, fontWeight=600).encode(y=y, x="x0:Q", text="praktikum:N")
     shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=14,
-                                       color=NEG, fontWeight=600).encode(
+                                       color=NEG, fontWeight=700).encode(
         y=y, x="x1:Q", text="teks:N")
     chart = (alt.layer(bars, names, shares)
-             .properties(height=60 * len(order), padding={"left": 0, "top": 4, "bottom": 4,
+             .properties(height=56 * len(order), padding={"left": 0, "top": 4, "bottom": 4,
                                                           "right": 4})
-             .configure(background="transparent", font="Nunito")
+             .configure(background="transparent", font=FONT_BODY)
              .configure_view(stroke=None))
     st.altair_chart(chart, theme=None, width="stretch")
     legend = "".join(f'<span style="--sw:{LABEL_BAR_COLOR[lab]}">{lab}</span>' for lab in LABELS)
@@ -208,6 +234,12 @@ def _filters(negatives: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
              has_confidence: bool) -> dict:
     """Pilihan Lab dan Aslab hanya berisi yang punya komentar Negatif untuk pilihan di kirinya,
     supaya kombinasi yang dipilih tidak kosong."""
+    with st.container(key="filters"):
+        return _filter_controls(negatives, ctx, codes, show_names, has_confidence)
+
+
+def _filter_controls(negatives: pd.DataFrame, ctx: dict, codes: dict, show_names: bool,
+                     has_confidence: bool) -> dict:
     present = [key for key in ("praktikum", "lab", "aslab") if ctx[key]]
     cols = dict(zip(present, st.columns(3)))
     chosen = {}
@@ -415,19 +447,26 @@ def _content(src: dict) -> None:
     negatives = view[view["label"] == "Negatif"]
     negatives = (negatives.sort_values("keyakinan", ascending=False) if has_confidence
                  else negatives.sort_values("skor", kind="stable"))
-    st.header("Kritik yang paling jelas", anchor=False)
+    section("Kritik yang paling jelas")
     if negatives.empty:
         st.write("Tidak ada komentar Negatif di file ini.")
+    else:
+        text = ("Tiga komentar Negatif dengan keyakinan model tertinggi." if has_confidence
+                else "Tiga komentar dengan skor InSet paling negatif.")
+        st.markdown(f'<p class="caption section-caption">{text}</p>', unsafe_allow_html=True)
     # Komentar kembar (mis. dari praktikan berbeda) hanya dikutip sekali.
-    for _, row in negatives.drop_duplicates("teks_tampil").head(3).iterrows():
-        quote(row["teks_tampil"], _meta(row, ctx), clamp=True)
+    top = negatives.drop_duplicates("teks_tampil").head(3)
+    if not top.empty:
+        for col, (_, row) in zip(st.columns(3, gap="medium"), top.iterrows()):
+            with col:
+                quote(row["teks_tampil"], _meta(row, ctx), clamp=True)
 
     if ctx["praktikum"]:
-        st.header("Praktikum mana yang paling banyak menerima kritik?", anchor=False)
+        section("Praktikum mana yang paling banyak menerima kritik?")
         _chart(view)
 
     if not negatives.empty:
-        st.header("Komentar Negatif", anchor=False)
+        section("Semua komentar Negatif")
         chosen = _filters(negatives, ctx, codes, show_names, has_confidence)
         shown = negatives
         if chosen.get("praktikum", ALL) != ALL:
