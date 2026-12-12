@@ -63,7 +63,7 @@ def _result(text: str, result: dict) -> None:
 
 
 def page() -> None:
-    setup_page()
+    setup_page(nav_index=2)
     hero("Cek satu komentar",
          "Tempel atau ketik satu masukan praktikan untuk melihat sentimennya. Komentar hanya "
          "diproses di sesi ini dan tidak disimpan.")

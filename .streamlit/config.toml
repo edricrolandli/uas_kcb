@@ -10,42 +10,27 @@ enableStaticServing = true
 base = "dark"
 primaryColor = "#0065D9"
 linkColor = "#6AAAF5"
-backgroundColor = "#10141C"
+backgroundColor = "#000000"
 secondaryBackgroundColor = "#1E2532"
 textColor = "#E6EAF2"
 borderColor = "#2E3748"
 showWidgetBorder = true
-font = "Plus Jakarta Sans, sans-serif"
-headingFont = "Plus Jakarta Sans, sans-serif"
+font = "Libre Baskerville, serif"
+headingFont = "Libre Baskerville, serif"
 baseFontSize = 16
 baseRadius = "8px"
 buttonRadius = "8px"
-headingFontWeights = [800, 700, 700]
+headingFontWeights = [700, 700, 700]
 headingFontSizes = ["40px", "20px", "16px"]
 redColor = "#F2677A"
 greenColor = "#3FC79A"
 
 [[theme.fontFaces]]
-family = "Plus Jakarta Sans"
-url = "app/static/fonts/plus-jakarta-sans-latin-400-normal.woff2"
+family = "Libre Baskerville"
+url = "app/static/fonts/libre-baskerville-latin-400-normal.woff2"
 weight = 400
 
 [[theme.fontFaces]]
-family = "Plus Jakarta Sans"
-url = "app/static/fonts/plus-jakarta-sans-latin-500-normal.woff2"
-weight = 500
-
-[[theme.fontFaces]]
-family = "Plus Jakarta Sans"
-url = "app/static/fonts/plus-jakarta-sans-latin-600-normal.woff2"
-weight = 600
-
-[[theme.fontFaces]]
-family = "Plus Jakarta Sans"
-url = "app/static/fonts/plus-jakarta-sans-latin-700-normal.woff2"
+family = "Libre Baskerville"
+url = "app/static/fonts/libre-baskerville-latin-700-normal.woff2"
 weight = 700
-
-[[theme.fontFaces]]
-family = "Plus Jakarta Sans"
-url = "app/static/fonts/plus-jakarta-sans-latin-800-normal.woff2"
-weight = 800

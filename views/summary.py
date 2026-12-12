@@ -11,9 +11,9 @@ from src.classifier import classify_in_batches
 from src.feedback import (LABELS, REVIEW_THRESHOLD, CsvReadError, EmptyCsvError, aslab_codes,
                           find_context_columns, find_text_column, mask_names, NameMasker,
                           proportions_by, read_csv)
-from views.common import (FONT, LABEL_BAR_COLOR, LABEL_HERO_COLOR, MUTED, NEG, SURFACE, TEXT,
-                          caption, card, esc, get_classifier, hero, method_banner, note, pill,
-                          quote, section, setup_page)
+from views.common import (FONT, LABEL_BAR_COLOR, MUTED, NEG, SURFACE, TEXT, caption, card, esc,
+                          get_classifier, hero, method_banner, note, quote_html, section,
+                          setup_page)
 
 SAMPLE_PATH = Path(__file__).resolve().parent.parent / "data" / "sample_feedback_anonymized.csv"
 ALL = "__semua__"
@@ -55,15 +55,16 @@ def _reset() -> None:
 
 
 def _format_example() -> None:
-    """Contoh susunan kolom, supaya BPH tahu bentuk file sebelum mengekspor dari Google Sheets."""
-    section("Bentuk file yang dibaca", "Ekspor sheet jawaban form sebagai CSV.")
-    st.markdown(
-        '<div class="format-cols"><span class="req">Masukan</span><span>Mata Praktikum</span>'
-        '<span>Lab</span><span>Aslab</span></div>'
-        '<div class="format-example"><b>Contoh satu baris:</b> Basis Data, 6, Aslab-14, '
-        '&ldquo;Materinya jelas bang&rdquo;</div>', unsafe_allow_html=True)
-    caption("Kolom teks masukan boleh bernama Masukan, Komentar, Saran, atau Feedback. Kolom "
-            "Mata Praktikum, Lab, dan Aslab dipakai untuk grafik dan filter jika ada.")
+    """Daftar kolom yang dibaca, supaya BPH tahu bentuk file sebelum mengekspor dari Sheets."""
+    section("Kolom yang dibaca", "Ekspor sheet jawaban form sebagai CSV.")
+    rows = [("Masukan", "Wajib. Teks komentar praktikan. Boleh juga bernama Komentar, Saran, "
+                        "atau Feedback."),
+            ("Mata Praktikum", "Untuk grafik per praktikum dan filter."),
+            ("Lab", "Untuk filter."),
+            ("Aslab", "Untuk filter. Nama disamarkan menjadi kode.")]
+    body = "".join(f"<tr><td>{esc(k)}</td><td>{esc(v)}</td></tr>" for k, v in rows)
+    st.markdown(f'<table class="cols-table"><thead><tr><th>Kolom</th><th>Isi</th></tr></thead>'
+                f'<tbody>{body}</tbody></table>', unsafe_allow_html=True)
 
 
 def _start_screen() -> None:
@@ -79,7 +80,7 @@ def _start_screen() -> None:
             _set_source(uploaded.name, uploaded.getvalue(), sample=False)
             st.rerun()
         st.write("")
-        if st.button("Coba dengan data contoh", type="primary"):
+        if st.button("Coba dengan data contoh"):
             if SAMPLE_PATH.exists():
                 _set_source(SAMPLE_PATH.name, SAMPLE_PATH.read_bytes(), sample=True)
                 st.rerun()
@@ -145,30 +146,30 @@ def _classify(src: dict, df: pd.DataFrame, text_col: str, rows: pd.Index,
 
 
 def _numbers_line(results: pd.DataFrame, skipped: int) -> None:
-    """Kesimpulan semester di dalam hero: kalimat, pita proporsi, dan tiga ubin jumlah.
+    """Kartu ringkasan: judul menyatakan temuannya, lalu bar proporsi dan tiga angka.
 
-    Pita memakai urutan Negatif, Netral, Positif seperti grafik per praktikum di bawahnya."""
+    Bar memakai urutan Negatif, Netral, Positif seperti grafik per praktikum di bawahnya."""
     total = len(results)
     counts = results["label"].value_counts().reindex(LABELS, fill_value=0)
     neg = int(counts["Negatif"])
     if neg == 0:
-        sentence = f"Tidak ada kritik di antara {total} komentar semester ini."
+        sentence = f"Tidak ada kritik di antara {total} komentar semester ini"
     else:
-        sentence = f"{neg} dari {total} komentar berisi kritik atau saran perbaikan."
-    ribbon = "".join(
-        f'<span style="flex:{int(counts[lab])};background:{LABEL_HERO_COLOR[lab]}"></span>'
+        sentence = f"{neg} dari {total} komentar berisi kritik atau saran perbaikan"
+    st.header(sentence, anchor=False)
+    stack = "".join(
+        f'<span style="flex:{int(counts[lab])};background:{LABEL_BAR_COLOR[lab]}"></span>'
         for lab in LABELS if counts[lab])
-    tiles = "".join(
-        f'<div class="tile" style="--sw:{LABEL_HERO_COLOR[lab]}"><span class="t-label">{lab}</span>'
-        f'<span class="t-num"><b>{int(counts[lab])}</b><span>{round(100 * counts[lab] / total)}%'
+    stats = "".join(
+        f'<div class="stat" style="--sw:{LABEL_BAR_COLOR[lab]}"><span class="s-label">{lab}</span>'
+        f'<span class="s-num"><b>{int(counts[lab])}</b><span>{round(100 * counts[lab] / total)}%'
         f'</span></span></div>' for lab in LABELS)
-    note_html = (f'<p class="hero-note">{skipped} baris tanpa masukan dilewati.</p>'
+    note_html = (f'<p class="stats-note">{skipped} baris tanpa masukan dilewati.</p>'
                  if skipped else "")
     st.markdown(
-        f'<div class="verdict"><p class="verdict-text">{sentence}</p>'
-        f'<div class="ribbon" role="img" aria-label="Proporsi: '
-        f'{", ".join(f"{int(counts[lab])} {lab}" for lab in LABELS)}">{ribbon}</div>'
-        f'<div class="tiles">{tiles}</div>{note_html}</div>', unsafe_allow_html=True)
+        f'<div class="stack" role="img" aria-label="Proporsi: '
+        f'{", ".join(f"{int(counts[lab])} {lab}" for lab in LABELS)}">{stack}</div>'
+        f'<div class="stats">{stats}</div>{note_html}', unsafe_allow_html=True)
 
 
 def _meta(row: pd.Series, ctx: dict) -> list[str]:
@@ -200,11 +201,11 @@ def _chart(view: pd.DataFrame) -> None:
     # Nama praktikum dan persen Negatif ditulis di atas bar, bukan di sumbu, supaya bar
     # tetap selebar wadah di layar HP.
     y = alt.Y("praktikum:N", sort=order, title=None, axis=None)
-    bars = alt.Chart(long).mark_bar(stroke=SURFACE, strokeWidth=2, size=12, yOffset=10, cornerRadius=3).encode(
+    bars = alt.Chart(long).mark_bar(stroke=SURFACE, strokeWidth=2, size=10, yOffset=10).encode(
         y=y,
         x=alt.X("persen:Q", stack="zero", scale=alt.Scale(domain=[0, 1]), title=None,
                 axis=alt.Axis(format="%", values=[0, 0.5, 1], grid=False, domain=False,
-                              ticks=False, labelColor=MUTED, labelFontSize=13)),
+                              ticks=False, labelColor=MUTED, labelFontSize=12)),
         color=alt.Color("label:N", legend=None,
                         scale=alt.Scale(domain=LABELS,
                                         range=[LABEL_BAR_COLOR[lab] for lab in LABELS])),
@@ -212,9 +213,9 @@ def _chart(view: pd.DataFrame) -> None:
         tooltip=[alt.Tooltip("praktikum:N", title="Praktikum")]
         + [alt.Tooltip(f"tt_{lab}:N", title=lab) for lab in LABELS],
     )
-    names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=15,
-                                      color=TEXT, font=FONT, fontWeight=600).encode(y=y, x="x0:Q", text="praktikum:N")
-    shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=15,
+    names = alt.Chart(ends).mark_text(align="left", baseline="bottom", dy=-2, fontSize=14,
+                                      color=TEXT, font=FONT, fontWeight=400).encode(y=y, x="x0:Q", text="praktikum:N")
+    shares = alt.Chart(ends).mark_text(align="right", baseline="bottom", dy=-2, fontSize=14,
                                        color=NEG, fontWeight=700).encode(
         y=y, x="x1:Q", text="teks:N")
     chart = (alt.layer(bars, names, shares)
@@ -322,15 +323,14 @@ def _table(rows: pd.DataFrame, ctx: dict, has_confidence: bool) -> None:
         if ctx["praktikum"]:
             cells.append(f"<td>{esc(r['praktikum'])}</td>")
         if ctx["lab"]:
-            cells.append(f'<td>{pill("Lab " + str(r["lab"]))}</td>')
+            cells.append(f'<td data-label="Lab" class="nowrap">{esc(r["lab"])}</td>')
         if ctx["aslab"]:
-            cells.append(f'<td class="nowrap">{pill(r["aslab_tampil"])}</td>')
+            cells.append(f'<td class="nowrap">{esc(r["aslab_tampil"])}</td>')
         if has_confidence:
             conf = f"{r['keyakinan']:.2f}".replace(".", ",")
-            cells.append(f'<td class="num" data-label="keyakinan"><span class="conf">'
-                         f'<i style="--w:{100 * r["keyakinan"]:.0f}%"></i>{conf}</span></td>')
+            cells.append(f'<td class="num" data-label="keyakinan">{conf}</td>')
             if show_flag:
-                flag = '<span class="flag-pill">Perlu dibaca</span>' if r["perlu_dibaca"] else ""
+                flag = "Perlu dibaca" if r["perlu_dibaca"] else ""
                 cells.append(f'<td class="flag">{flag}</td>')
         else:
             score = str(int(r["skor"])).replace("-", "−")
@@ -446,26 +446,25 @@ def _content(src: dict) -> None:
         view["aslab_kode"] = view["aslab"].map(codes)
         view["aslab_tampil"] = view["aslab"] if show_names else view["aslab_kode"]
 
-    with top:
+    with card("overview"):
         _numbers_line(view, skipped)
 
     has_confidence = bool(results["keyakinan"].notna().any())
     negatives = view[view["label"] == "Negatif"]
     negatives = (negatives.sort_values("keyakinan", ascending=False) if has_confidence
                  else negatives.sort_values("skor", kind="stable"))
-    if negatives.empty:
-        section("Kritik yang paling jelas", "Tidak ada komentar Negatif di file ini.")
-    else:
-        section("Kritik yang paling jelas",
-                "Tiga komentar Negatif dengan keyakinan model tertinggi." if has_confidence
-                else "Tiga komentar dengan skor InSet paling negatif.")
-    # Komentar kembar (mis. dari praktikan berbeda) hanya dikutip sekali.
-    best = negatives.drop_duplicates("teks_tampil").head(3)
-    if not best.empty:
-        for col, (_, row) in zip(st.columns(3, gap="medium"), best.iterrows()):
-            with col:
-                quote(row["teks_tampil"], _meta(row, ctx), clamp=True)
-    st.write("")
+    with card("quotes"):
+        if negatives.empty:
+            section("Kritik yang paling jelas", "Tidak ada komentar Negatif di file ini.")
+        else:
+            section("Kritik yang paling jelas",
+                    "Tiga komentar Negatif dengan keyakinan model tertinggi." if has_confidence
+                    else "Tiga komentar dengan skor InSet paling negatif.")
+            # Komentar kembar (mis. dari praktikan berbeda) hanya dikutip sekali.
+            best = negatives.drop_duplicates("teks_tampil").head(3)
+            items = "".join(quote_html(row["teks_tampil"], _meta(row, ctx), clamp=True)
+                            for _, row in best.iterrows())
+            st.markdown(f'<div class="quote-list">{items}</div>', unsafe_allow_html=True)
 
     if ctx["praktikum"]:
         with card("chart"):
