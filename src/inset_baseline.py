@@ -1,6 +1,6 @@
 """Baseline sentimen berbasis kamus InSet (tanpa training).
 
-Aturan (rancangan proyek bagian 7.3): skor komentar = jumlah bobot kata/frasa
+Aturan: skor komentar = jumlah bobot kata/frasa
 yang cocok di kamus; skor > 0 Positif, skor < 0 Negatif, skor = 0 Netral.
 
 Kamus InSet TIDAK disimpan di repo (repositori resminya tidak memuat lisensi).

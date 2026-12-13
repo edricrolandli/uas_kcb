@@ -38,17 +38,12 @@ ACCENT = "#0065D9"
 ACCENT_HOVER = "#1D74E0"
 ACCENT_TEXT = "#93C5FD"
 ON_ACCENT = "#FFFFFF"
-# Dipertahankan untuk kode yang masih mengimpor nama lama.
-BG = PAPER = PAGE
-NEG_SOFT = POS_SOFT = NEU_SOFT = RAISED
 
 LABEL_TEXT_COLOR = {"Negatif": NEG, "Netral": MUTED, "Positif": POS}
 LABEL_BAR_COLOR = {"Negatif": NEG, "Netral": NEU_BAR, "Positif": POS}
 LABEL_SOFT_COLOR = {lab: RAISED for lab in LABEL_TEXT_COLOR}
-LABEL_HERO_COLOR = LABEL_BAR_COLOR
 
 FONT = "Libre Baskerville"
-FONT_BODY = FONT_HEAD = FONT
 
 MODEL_MISSING = ("Model belum ditemukan di folder `models/` dan belum bisa diunduh dari "
                  "Hugging Face. Periksa koneksi internet atau ikuti langkah unduh model di README, "
